@@ -1,0 +1,106 @@
+# -*- coding: utf-8 -*-
+
+# Imported and concatenated onto companion_api.py's own urlpatterns, same
+# as companion_ledger's urls_fragment.py.
+from django.urls import path
+
+from . import checkin_status_views, economy_version_views, measurement_views, member_admin_views, views
+from . import member_records_views as records
+
+urlpatterns = [
+    path('api/v2/trainer/roster/checkins/', checkin_status_views.roster_checkins, name='trainer_roster_checkins'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/checkins/',
+        checkin_status_views.member_checkins,
+        name='trainer_member_checkins',
+    ),
+    path('api/v2/trainer/members/create/', member_admin_views.member_create, name='trainer_member_create'),
+    path('api/v2/trainer/members/audit/', member_admin_views.member_audit, name='trainer_member_audit'),
+    path('api/v2/trainer/members/<int:user_id>/', member_admin_views.member_detail, name='trainer_member_detail'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/overview/',
+        member_admin_views.member_overview,
+        name='trainer_member_overview',
+    ),
+    path(
+        'api/v2/trainer/members/<int:user_id>/active/',
+        member_admin_views.member_set_active,
+        name='trainer_member_active',
+    ),
+    path(
+        'api/v2/trainer/members/<int:user_id>/reset-link/',
+        member_admin_views.member_reset_link,
+        name='trainer_member_reset_link',
+    ),
+    path('api/v2/trainer/members/contracts-ending/', records.contracts_ending, name='trainer_contracts_ending'),
+    path('api/v2/trainer/members/<int:user_id>/notes/', records.member_notes, name='trainer_member_notes'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/notes/<int:note_id>/',
+        records.member_note_detail,
+        name='trainer_member_note_detail',
+    ),
+    path('api/v2/trainer/members/<int:user_id>/documents/', records.member_documents, name='trainer_member_documents'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/documents/<int:doc_id>/',
+        records.member_document_detail,
+        name='trainer_member_document_detail',
+    ),
+    path(
+        'api/v2/trainer/members/<int:user_id>/documents/<int:doc_id>/download/',
+        records.member_document_download,
+        name='trainer_member_document_download',
+    ),
+    path('api/v2/trainer/members/<int:user_id>/contracts/', records.member_contracts, name='trainer_member_contracts'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/contracts/<int:contract_id>/',
+        records.member_contract_detail,
+        name='trainer_member_contract_detail',
+    ),
+    path('api/v2/gym/contract-types/', records.contract_types, name='gym_contract_types'),
+    path('api/v2/gym/contract-types/<int:item_id>/', records.contract_type_detail, name='gym_contract_type_detail'),
+    path('api/v2/gym/contract-options/', records.contract_options, name='gym_contract_options'),
+    path(
+        'api/v2/gym/contract-options/<int:item_id>/', records.contract_option_detail, name='gym_contract_option_detail'
+    ),
+    path('api/v2/member/documents/', records.own_documents, name='member_own_documents'),
+    path(
+        'api/v2/member/documents/<int:doc_id>/download/',
+        records.own_document_download,
+        name='member_own_document_download',
+    ),
+    path('api/v2/auth/invite/accept/', member_admin_views.invite_accept, name='member_invite_accept'),
+    path('api/v2/gym/economy/', views.gym_economy, name='gym_economy'),
+    path('api/v2/gym/economy-versions/', economy_version_views.economy_versions, name='gym_economy_versions'),
+    path(
+        'api/v2/gym/economy-versions/<uuid:version_id>/',
+        economy_version_views.economy_version_detail,
+        name='gym_economy_version_detail',
+    ),
+    path(
+        'api/v2/gym/economy-versions/<uuid:version_id>/publish/',
+        economy_version_views.economy_version_publish,
+        name='gym_economy_version_publish',
+    ),
+    path('api/v2/gym/economy/recompute/', economy_version_views.economy_recompute, name='gym_economy_recompute'),
+    path('api/v2/gym/role/', views.gym_role, name='gym_role'),
+    path('api/v2/gym/ticket-definitions/', views.gym_ticket_definitions, name='gym_ticket_definitions'),
+    path(
+        'api/v2/gym/ticket-definitions/<uuid:definition_id>/',
+        views.gym_ticket_definition_detail,
+        name='gym_ticket_definition_detail',
+    ),
+    path('api/v2/gym/checkin-items/', views.gym_checkin_items, name='gym_checkin_items'),
+    path('api/v2/gym/checkin-items/<uuid:item_id>/', views.gym_checkin_item_detail, name='gym_checkin_item_detail'),
+    path(
+        'api/v2/gym/checkin-items/<uuid:item_id>/restore/',
+        views.gym_checkin_item_restore,
+        name='gym_checkin_item_restore',
+    ),
+    path(
+        'api/v2/gym/checkin-items/<uuid:item_id>/opt-out/',
+        views.gym_checkin_item_opt_out,
+        name='gym_checkin_item_opt_out',
+    ),
+    path('api/v2/measurement-tools/ensure-categories/', measurement_views.ensure_categories, name='measurement_ensure_categories'),
+    path('api/v2/measurement-tools/upsert/', measurement_views.upsert_measurement, name='measurement_upsert'),
+]

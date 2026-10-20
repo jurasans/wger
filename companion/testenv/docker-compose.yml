@@ -1,0 +1,93 @@
+# wger-companion S-47 - throwaway wger instance for the companion app's
+# integration and e2e suites. Driven by wger-companion's own
+# `npm run testenv -- up|seed|reset|down|status` (scripts/testenv.mjs), which
+# always passes `-p wger-companion-test` and TESTENV_ENV_FILE/TESTENV_PORT.
+#
+# Deliberately shares nothing with the production stack: its own project
+# name, network, DB volume and loopback-only port. Same image tag and the
+# same companion/ mounts as docker-compose.override.yml's `web`, plus the
+# test-only companion_testenv app. No celery/redis/nginx/powersync - the API
+# is all the suites talk to.
+
+name: wger-companion-test
+
+services:
+  db:
+    image: docker.io/postgres:15-alpine
+    environment:
+      - POSTGRES_USER=wger
+      - POSTGRES_PASSWORD=wger
+      - POSTGRES_DB=wger
+    volumes:
+      - db-data:/var/lib/postgresql/data/
+    # Durability is worthless for a throwaway DB; these make seeding and
+    # template restores several times faster.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=200"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U wger"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  web:
+    image: docker.io/wger/server:2.7
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ${TESTENV_ENV_FILE:?run via npm run testenv}
+    environment:
+      - DJANGO_SETTINGS_MODULE=settings.companion_testenv
+      - DJANGO_DB_ENGINE=django.db.backends.postgresql
+      - DJANGO_DB_DATABASE=wger
+      - DJANGO_DB_USER=wger
+      - DJANGO_DB_PASSWORD=wger
+      - DJANGO_DB_HOST=db
+      - DJANGO_DB_PORT=5432
+      - DJANGO_PERFORM_MIGRATIONS=True
+      - DJANGO_DEBUG=False
+      - DJANGO_COLLECTSTATIC_ON_STARTUP=False
+      # cached_db sessions + several gunicorn workers: a per-process cache
+      # would serve a stale session to the worker that didn't rotate the
+      # refresh token, so nothing is cached at all.
+      - DJANGO_CACHE_BACKEND=django.core.cache.backends.dummy.DummyCache
+      - AXES_ENABLED=False
+      - TIME_ZONE=Europe/Berlin
+      - TZ=Europe/Berlin
+      - SITE_URL=http://127.0.0.1:${TESTENV_PORT:-8765}
+      - ALLOW_REGISTRATION=False
+      - ALLOW_GUEST_USERS=False
+      - USE_CELERY=False
+      # S-141: a throwaway VAPID key so push is configured on the test instance (never a production key).
+      - COMPANION_VAPID_PRIVATE_KEY=bmrICdiozTS8SLGajHiMCL3YFrkKDuXi1khqUY5FSbc
+      - COMPANION_VAPID_SUBJECT=mailto:test@example.com
+      - WGER_USE_GUNICORN=True
+      # keep-alive outlives Node fetch's pooled sockets, which otherwise race gunicorn's 2s close ("other side closed").
+      - GUNICORN_CMD_ARGS=--workers 12 --threads 4 --timeout 120 --keep-alive 75
+      - NUMBER_OF_PROXIES=0
+    volumes:
+      - media:/home/wger/media
+      - ../companion_api.py:/home/wger/src/wger/companion_api.py:ro
+      - ../settings_companion.py:/home/wger/src/settings/companion.py:ro
+      - ../settings_testenv.py:/home/wger/src/settings/companion_testenv.py:ro
+      - ../companion_ledger:/home/wger/src/wger/companion_ledger:ro
+      - ../companion_gym:/home/wger/src/wger/companion_gym:ro
+      - ../companion_trophies:/home/wger/src/wger/companion_trophies:ro
+      - ../companion_settings:/home/wger/src/wger/companion_settings:ro
+      - ../companion_routine_versions:/home/wger/src/wger/companion_routine_versions:ro
+      - ../companion_clientlog:/home/wger/src/wger/companion_clientlog:ro
+      - ../companion_push:/home/wger/src/wger/companion_push:ro
+      - ../companion_exercise_links:/home/wger/src/wger/companion_exercise_links:ro
+      - ../companion_testenv:/home/wger/src/wger/companion_testenv:ro
+    ports:
+      - "127.0.0.1:${TESTENV_PORT:-8765}:8000"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8000/api/v2/version/"]
+      interval: 3s
+      timeout: 5s
+      start_period: 600s
+      retries: 5
+
+volumes:
+  db-data:
+  media:

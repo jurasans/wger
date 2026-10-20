@@ -1,0 +1,55 @@
+{
+  "currency": {
+    "copper_per_silver": 100,
+    "silver_per_gold": 100,
+    "gold_per_platinum": 500
+  },
+  "earn": {
+    "session_complete": 200,
+    "per_logged_set": 250,
+    "per_pr": 1000,
+    "full_adherence": 3000,
+    "streak_bonus_per_length": 333,
+    "streak_bonus_cap": 10000,
+    "per_minute": 1,
+    "idle_gap_cap_minutes": 6
+  },
+  "streak": {
+    "grace_rest_days": 4,
+    "saver_max_held": 2
+  },
+  "level": {
+    "step_gold": 1.75
+  },
+  "shop": {
+    "water_unlock": 2000,
+    "nutrition_unlock": 2000,
+    "tickets_unlock": 10000,
+    "photo_compare_unlock": 10000,
+    "metrics_history_unlock": 25000,
+    "stats_alltime_unlock": 50000,
+    "stats_exercise_unlock": 7000,
+    "stats_sessions_unlock": 3000,
+    "stats_recovery_unlock": 10000,
+    "stats_prs_unlock": 8000,
+    "stats_trophies_unlock": 4000,
+    "stats_economy_unlock": 4000,
+    "routine_create_unlock": 80000,
+    "routine_edit_unlock": 60000,
+    "yaml_import_unlock": 300000,
+    "water_cup_base": 4000,
+    "water_cup_2_multiplier": 2,
+    "water_cup_3_multiplier": 4,
+    "ticket_price_min": 5000,
+    "ticket_price_max": 1000000,
+    "ticket_max_defined": 10,
+    "ticket_max_buy_quantity": 10,
+    "streak_saver": 5000
+  },
+  "policy": {
+    "coins_spendable": true,
+    "finished_screen_mode": "notable",
+    "trainer_view_member": "read_only",
+    "show_wger_trophies": true
+  }
+}
