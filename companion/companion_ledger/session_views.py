@@ -7,11 +7,12 @@
 # request - a retry, a second device, a double tap - returns the same logs instead of writing them again. Sets go
 # through wger's own serializers, so validation and limits are exactly the normal API's. The earn accrual (S-100)
 # already listens to these saves and runs once the transaction commits.
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Min
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -69,11 +70,25 @@ def _bad(detail, code=status.HTTP_400_BAD_REQUEST):
     return Response({'detail': detail}, status=code)
 
 
-def _fitted_end(session, requested):
+IDLE_BEFORE_FIRST_SET = timedelta(hours=3)
+
+
+def _rebased_start(session):
+    """A session opened and then left idle (started yesterday, trained today) would end up dated to the day it was
+    opened, with sets after its own end. When the first set landed more than IDLE_BEFORE_FIRST_SET after the start,
+    the workout really began at that set. Elapsed time, not the calendar day, so 11pm to 1am is never touched.
+    Returns None when the start stands."""
+    first_set = WorkoutLog.objects.filter(session=session).aggregate(first=Min('date'))['first']
+    if session.datetime_start and first_set and first_set - session.datetime_start > IDLE_BEFORE_FIRST_SET:
+        return first_set
+    return None
+
+
+def _fitted_end(session, requested, start=None):
     """A session left open past wger's maximum length (a forgotten workout finished hours later) can never be closed at
     'now'. The end is moved back to the last set logged, never past the maximum, so the member's sets are kept and the
     session closes instead of being refused on every retry. Returns None when the requested end already fits."""
-    start = session.datetime_start
+    start = start or session.datetime_start
     end = parse_datetime(requested) if isinstance(requested, str) else None
     if start is None or end is None or end - start <= session.max_duration():
         return None
@@ -159,11 +174,14 @@ def session_finish(request):
                 WorkoutLog.objects.filter(pk__in=FinishedRow.objects.filter(session=session, row_key__in=gone).values('log_id'), user=request.user).delete()
 
             patch = {}
+            rebased = _rebased_start(session)
+            if rebased:
+                patch['datetime_start'] = rebased.isoformat()
             if data.get('end'):
                 end = data.get('datetime_end')
                 if not end:
                     raise Refusal('datetime_end_required')
-                fitted = _fitted_end(session, end)
+                fitted = _fitted_end(session, end, rebased)
                 end_adjusted = fitted is not None
                 patch['datetime_end'] = fitted.isoformat() if fitted else end
                 if data.get('backfill_start') and not session.datetime_start:

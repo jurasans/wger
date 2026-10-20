@@ -150,10 +150,35 @@ class SessionFinishTestCase(APITestCase):
         self.session.datetime_start = timezone.now() - datetime.timedelta(hours=9)
         self.session.save()
         self.start = self.session.datetime_start
-        response = self.finish([self.set_row('a', minutes=7 * 60)], datetime_end=timezone.now().isoformat())
+        response = self.finish([self.set_row('a', minutes=30), self.set_row('b', minutes=7 * 60)], datetime_end=timezone.now().isoformat())
         self.assertEqual(response.status_code, 200, response.content)
         self.session.refresh_from_db()
         self.assertEqual(self.session.datetime_end - self.start, self.session.max_duration())
+
+    def test_a_session_opened_and_left_idle_starts_at_its_first_set(self):
+        self.session.datetime_start = timezone.now() - datetime.timedelta(hours=30)
+        self.session.save()
+        self.start = self.session.datetime_start
+        first = self.start + datetime.timedelta(hours=28)
+        rows = [self.set_row('a', minutes=28 * 60), self.set_row('b', minutes=28 * 60 + 40)]
+        response = self.finish(rows, datetime_end=(first + datetime.timedelta(minutes=50)).isoformat())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(response.data['end_adjusted'])
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.datetime_start, first)
+        self.assertEqual(self.session.datetime_end, first + datetime.timedelta(minutes=50))
+
+    def test_a_workout_that_crosses_midnight_keeps_its_start(self):
+        self.session.datetime_start = datetime.datetime(2026, 10, 19, 21, 0, tzinfo=datetime.timezone.utc)
+        self.session.save()
+        self.start = self.session.datetime_start
+        rows = [self.set_row('a', minutes=5), self.set_row('b', minutes=110)]
+        response = self.finish(rows, datetime_end=(self.start + datetime.timedelta(minutes=120)).isoformat())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(response.data['end_adjusted'])
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.datetime_start, self.start)
+        self.assertEqual(self.session.datetime_end, self.start + datetime.timedelta(minutes=120))
 
     def test_a_normal_end_is_left_alone(self):
         response = self.finish([self.set_row('a')])
