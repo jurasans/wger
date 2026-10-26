@@ -109,11 +109,14 @@ def _last_entries(user_ids, names):
 
 
 def _biweekly_status(last, zone, today):
+    """When it was last done and when it is next required: the day BIWEEKLY_DAYS after the last one (never measured: due
+    now, no date). `days_until` is negative once overdue."""
     if last is None:
-        return {'last': None, 'days_since': None, 'due': True}
+        return {'last': None, 'days_since': None, 'due': True, 'next_due': None, 'days_until': None}
     day = timezone.localtime(last, zone).date()
     since = (today - day).days
-    return {'last': day.isoformat(), 'days_since': since, 'due': since >= BIWEEKLY_DAYS}
+    next_due = day + timedelta(days=BIWEEKLY_DAYS)
+    return {'last': day.isoformat(), 'days_since': since, 'due': since >= BIWEEKLY_DAYS, 'next_due': next_due.isoformat(), 'days_until': (next_due - today).days}
 
 
 def _member_status(zone, items, opted_out, entry_days, last_entries):
@@ -161,7 +164,7 @@ def roster_checkins(request):
             {
                 'id': user.id,
                 'daily': {'answered': sum(1 for d in daily if d['days'][-1]), 'total': len(daily)},
-                'biweekly': {k: body[k] for k in ('last', 'days_since', 'due')} if body else None,
+                'biweekly': {k: body[k] for k in ('last', 'days_since', 'due', 'next_due', 'days_until')} if body else None,
             }
         )
     return Response({'members': members})

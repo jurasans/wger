@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 # S-157 - roster and member-page check-in statuses: counts, opt-outs, inactive items, bi-weekly due, scoping, roles.
+import datetime
 from datetime import timedelta
 
 from django.utils import timezone
@@ -55,14 +56,16 @@ class CheckInStatusTestCase(GymConfigApiTestCase):
         assert self.row(self.trainer)['daily']['total'] == 1
 
     def test_biweekly_is_due_when_never_or_fourteen_days_old(self):
-        assert self.row(self.trainer)['biweekly'] == {'last': None, 'days_since': None, 'due': True}
+        assert self.row(self.trainer)['biweekly'] == {'last': None, 'days_since': None, 'due': True, 'next_due': None, 'days_until': None}
         _log(self.member, 'Chest', days_ago=13)
         assert self.row(self.trainer)['biweekly']['due'] is False
+        assert self.row(self.trainer)['biweekly']['days_until'] == 1
         Measurement.objects.all().delete()
         _log(self.member, 'Chest', days_ago=15)
         _log(self.member, 'Sleep Hours', days_ago=0)
         biweekly = self.row(self.trainer)['biweekly']
         assert biweekly['due'] is True and biweekly['days_since'] == 15
+        assert biweekly['days_until'] == -1
 
     def test_biweekly_is_null_when_the_member_opted_out_of_it(self):
         self.as_user(self.trainer).get('/api/v2/gym/checkin-items/')
@@ -91,6 +94,7 @@ class CheckInStatusTestCase(GymConfigApiTestCase):
         assert by_name['Sleep Hours'] == [False] * 7
         body = next(b for b in data['biweekly'] if b['default_key'] == 'body_measurements')
         assert body['days_since'] == 3 and body['due'] is False
+        assert body['days_until'] == 11 and body['next_due'] == (datetime.date.fromisoformat(data['today']) + datetime.timedelta(days=11)).isoformat()
         outsider = _user('stranger', self.other_gym)
         assert self.as_user(self.trainer).get(f'/api/v2/trainer/members/{outsider.id}/checkins/').status_code == 404
         assert self.as_user(self.member).get(url).status_code == 404
