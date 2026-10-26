@@ -6,7 +6,7 @@
 # is client-local and invisible here, so it counts as not answered. "Day" is the member's own calendar day in their
 # profile time zone, the zone the measurement upsert already uses for "today".
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db.models import Max, Q
 from django.utils import timezone
@@ -15,6 +15,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from wger.companion_settings.models import CompanionUserSettings
 from wger.gym.models import Gym
 from wger.measurements.models import Measurement
 from wger.measurements.models.category import MetricType
@@ -108,18 +109,37 @@ def _last_entries(user_ids, names):
     return out
 
 
-def _biweekly_status(last, zone, today):
-    """When it was last done and when it is next required: the day BIWEEKLY_DAYS after the last one (never measured: due
-    now, no date). `days_until` is negative once overdue."""
-    if last is None:
+def _prompted_on(user_ids):
+    """{user_id: the day the member last completed or hid the bi-weekly card}, from the settings blob the app syncs it
+    to (`biweeklyPromptedOn`). The card is client-local otherwise; a missing or malformed value counts as never."""
+    out = {}
+    for user_id, data in CompanionUserSettings.objects.filter(user_id__in=user_ids).values_list('user_id', 'data'):
+        try:
+            out[user_id] = date.fromisoformat(str((data or {}).get('biweeklyPromptedOn')))
+        except ValueError:
+            pass
+    return out
+
+
+def _biweekly_status(last, zone, today, prompted_on=None):
+    """When the measurements are next required: BIWEEKLY_DAYS after the later of the last measurement and the day the
+    member completed or hid the card, as the member's own app counts it. `days_until` is negative once overdue; both
+    dates are null when there is neither a measurement nor a prompt (due now)."""
+    day = timezone.localtime(last, zone).date() if last is not None else None
+    anchor = max((d for d in (day, prompted_on) if d is not None), default=None)
+    if anchor is None:
         return {'last': None, 'days_since': None, 'due': True, 'next_due': None, 'days_until': None}
-    day = timezone.localtime(last, zone).date()
-    since = (today - day).days
-    next_due = day + timedelta(days=BIWEEKLY_DAYS)
-    return {'last': day.isoformat(), 'days_since': since, 'due': since >= BIWEEKLY_DAYS, 'next_due': next_due.isoformat(), 'days_until': (next_due - today).days}
+    next_due = anchor + timedelta(days=BIWEEKLY_DAYS)
+    return {
+        'last': day.isoformat() if day else None,
+        'days_since': (today - day).days if day else None,
+        'due': next_due <= today,
+        'next_due': next_due.isoformat(),
+        'days_until': (next_due - today).days,
+    }
 
 
-def _member_status(zone, items, opted_out, entry_days, last_entries):
+def _member_status(zone, items, opted_out, entry_days, last_entries, prompted_on=None):
     today = timezone.localtime(timezone.now(), zone).date()
     window = [today - timedelta(days=n) for n in range(WINDOW_DAYS - 1, -1, -1)]
     mine = [i for i in items if i.id is None or i.id not in opted_out]
@@ -136,7 +156,12 @@ def _member_status(zone, items, opted_out, entry_days, last_entries):
         else:
             last = last_entries.get(item.name)
         biweekly.append(
-            {'id': str(item.id) if item.id else None, 'default_key': item.default_key, 'name': item.name, **_biweekly_status(last, zone, today)}
+            {
+                'id': str(item.id) if item.id else None,
+                'default_key': item.default_key,
+                'name': item.name,
+                **_biweekly_status(last, zone, today, prompted_on if item.default_key == 'body_measurements' else None),
+            }
         )
     return today, window, daily, biweekly
 
@@ -156,9 +181,12 @@ def roster_checkins(request):
     opt_outs = _opt_outs(gym_id, [u.id for u in users])
     days, zones = _entry_days(users, items)
     last_entries = _last_entries([u.id for u in users], BODY_MEASUREMENT_NAMES)
+    prompted = _prompted_on([u.id for u in users])
     members = []
     for user in users:
-        _today, _window, daily, biweekly = _member_status(zones[user.id], items, opt_outs[user.id], days[user.id], last_entries[user.id])
+        _today, _window, daily, biweekly = _member_status(
+            zones[user.id], items, opt_outs[user.id], days[user.id], last_entries[user.id], prompted.get(user.id)
+        )
         body = next((b for b in biweekly if b['default_key'] == 'body_measurements'), None)
         members.append(
             {
@@ -184,5 +212,7 @@ def member_checkins(request, user_id):
     days, zones = _entry_days([user], items)
     names = BODY_MEASUREMENT_NAMES + [i.name for i in items if i.kind == GymCheckInItem.Kind.BIWEEKLY and not i.default_key]
     last_entries = _last_entries([user.id], names)
-    today, window, daily, biweekly = _member_status(zones[user.id], items, opt_outs[user.id], days[user.id], last_entries[user.id])
+    today, window, daily, biweekly = _member_status(
+        zones[user.id], items, opt_outs[user.id], days[user.id], last_entries[user.id], _prompted_on([user.id]).get(user.id)
+    )
     return Response({'today': today.isoformat(), 'dates': [d.isoformat() for d in window], 'daily': daily, 'biweekly': biweekly})

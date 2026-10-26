@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from wger.companion_settings.models import CompanionUserSettings
 from wger.measurements.models import Category, Measurement
 
 from .models import GymCheckInItem, MemberItemOptOut
@@ -66,6 +67,29 @@ class CheckInStatusTestCase(GymConfigApiTestCase):
         biweekly = self.row(self.trainer)['biweekly']
         assert biweekly['due'] is True and biweekly['days_since'] == 15
         assert biweekly['days_until'] == -1
+
+    def test_hiding_the_card_postpones_the_next_due_date_like_the_members_own_app(self):
+        _log(self.member, 'Chest', days_ago=20)
+        assert self.row(self.trainer)['biweekly']['due'] is True
+        prompted = datetime.date.today() - datetime.timedelta(days=2)
+        CompanionUserSettings.objects.create(user=self.member, data={'biweeklyPromptedOn': prompted.isoformat()})
+        biweekly = self.row(self.trainer)['biweekly']
+        assert biweekly['due'] is False and biweekly['days_until'] == 12
+        assert biweekly['next_due'] == (prompted + datetime.timedelta(days=14)).isoformat()
+        assert biweekly['last'] is not None and biweekly['days_since'] == 20
+
+    def test_an_older_prompt_than_the_last_measurement_changes_nothing_and_a_bad_value_is_ignored(self):
+        _log(self.member, 'Chest', days_ago=3)
+        CompanionUserSettings.objects.create(user=self.member, data={'biweeklyPromptedOn': (datetime.date.today() - datetime.timedelta(days=30)).isoformat()})
+        assert self.row(self.trainer)['biweekly']['days_until'] == 11
+        CompanionUserSettings.objects.filter(user=self.member).update(data={'biweeklyPromptedOn': 'not a date'})
+        assert self.row(self.trainer)['biweekly']['days_until'] == 11
+
+    def test_a_prompt_with_no_measurement_still_sets_a_due_date(self):
+        prompted = datetime.date.today() - datetime.timedelta(days=5)
+        CompanionUserSettings.objects.create(user=self.member, data={'biweeklyPromptedOn': prompted.isoformat()})
+        biweekly = self.row(self.trainer)['biweekly']
+        assert biweekly['last'] is None and biweekly['due'] is False and biweekly['days_until'] == 9
 
     def test_biweekly_is_null_when_the_member_opted_out_of_it(self):
         self.as_user(self.trainer).get('/api/v2/gym/checkin-items/')
