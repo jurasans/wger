@@ -15,6 +15,7 @@ FEATURE_KEYS = frozenset(
         'tickets_unlock',
         'photo_compare_unlock',
         'metrics_history_unlock',
+        'weight_calories_unlock',
         'stats_alltime_unlock',
         'stats_exercise_unlock',
         'stats_sessions_unlock',

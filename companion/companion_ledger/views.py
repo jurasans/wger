@@ -24,6 +24,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from wger.companion_gym.models import MemberStoreBlock
 from wger.companion_push import service as push_service
 from wger.gym.models import Gym
 
@@ -113,6 +114,8 @@ def ledger_purchase(request):
     economy = effective_economy(gym_id)
     if not store_active(economy):
         return Response({'detail': 'store_disabled'}, status=status.HTTP_403_FORBIDDEN)
+    if MemberStoreBlock.objects.filter(user=request.user, item_key=item_key).exists():
+        return Response({'detail': 'blocked_by_trainer'}, status=status.HTTP_403_FORBIDDEN)
 
     with transaction.atomic():
         # Serializes this user's purchases so two concurrent ones cannot both pass the balance check.

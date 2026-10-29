@@ -27,6 +27,7 @@
     "tickets_unlock": 10000,
     "photo_compare_unlock": 10000,
     "metrics_history_unlock": 25000,
+    "weight_calories_unlock": 5000,
     "stats_alltime_unlock": 50000,
     "stats_exercise_unlock": 7000,
     "stats_sessions_unlock": 3000,

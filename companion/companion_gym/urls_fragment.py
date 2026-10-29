@@ -4,10 +4,16 @@
 # as companion_ledger's urls_fragment.py.
 from django.urls import path
 
-from . import checkin_status_views, economy_version_views, measurement_views, member_admin_views, views
+from . import checkin_status_views, economy_version_views, measurement_views, member_admin_views, store_block_views, views
 from . import member_records_views as records
 
 urlpatterns = [
+    path(
+        'api/v2/trainer/members/<int:user_id>/store-blocks/',
+        store_block_views.member_store_blocks,
+        name='trainer_member_store_blocks',
+    ),
+    path('api/v2/companion/store-blocks/', store_block_views.my_store_blocks, name='companion_my_store_blocks'),
     path('api/v2/trainer/roster/checkins/', checkin_status_views.roster_checkins, name='trainer_roster_checkins'),
     path(
         'api/v2/trainer/members/<int:user_id>/checkins/',

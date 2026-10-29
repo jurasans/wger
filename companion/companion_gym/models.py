@@ -168,3 +168,15 @@ class DocumentVisibility(models.Model):
 
     class Meta:
         app_label = 'companion_gym'
+
+
+class MemberStoreBlock(models.Model):
+    """S-202 - a store feature a trainer switched off for one member. No row means the member may buy it."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_store_blocks')
+    item_key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+        unique_together = [('user', 'item_key')]
