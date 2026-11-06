@@ -37,7 +37,7 @@ from wger.manager.models import (
     WorkoutLog,
     WorkoutSession,
 )
-from wger.nutrition.models import Ingredient
+from wger.nutrition.models import Ingredient, IngredientWeightUnit
 from wger.trophies.models import Trophy, UserTrophy
 
 PULLUPS, DIPS, PLANK = 101, 102, 103
@@ -96,6 +96,8 @@ def seed_globals():
         Ingredient.objects.exclude(id__in=[row['id'] for row in INGREDIENTS]).delete()
         for row in INGREDIENTS:
             Ingredient.objects.update_or_create(id=row['id'], defaults=dict(license=license, license_author='testenv', **row))
+        # One serving unit, so the S-168 unit picker has a food to show on.
+        IngredientWeightUnit.objects.update_or_create(ingredient_id=9001, name='medium banana', defaults=dict(gram=120))
         with connection.cursor() as cursor:
             for sql in connection.ops.sequence_reset_sql(no_style(), [Exercise, Translation, Ingredient]):
                 cursor.execute(sql)

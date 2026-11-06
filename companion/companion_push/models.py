@@ -2,7 +2,7 @@
 from django.conf import settings
 from django.db import models
 
-KINDS = ('routine_changed', 'ticket_redeemed', 'streak_risk', 'session_forgotten')
+KINDS = ('routine_changed', 'ticket_redeemed', 'streak_risk', 'session_forgotten', 'session_comment')
 
 
 def default_kinds():

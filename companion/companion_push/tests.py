@@ -78,7 +78,7 @@ class PushApiTestCase(APITestCase):
         data = self.client_for(self.alice).get('/api/v2/companion/push/').json()
         self.assertEqual(data['public_key'], self.keys['public'])
         self.assertTrue(data['enabled'])
-        self.assertEqual(data['kinds'], {'routine_changed': True, 'ticket_redeemed': True, 'streak_risk': True, 'session_forgotten': True})
+        self.assertEqual(data['kinds'], {'routine_changed': True, 'ticket_redeemed': True, 'streak_risk': True, 'session_forgotten': True, 'session_comment': True})
         self.assertEqual(data['devices'], 0)
 
     def test_disabled_without_a_vapid_key(self):
@@ -108,7 +108,7 @@ class PushApiTestCase(APITestCase):
     def test_preferences_validate_and_merge(self):
         client = self.client_for(self.alice)
         data = client.put('/api/v2/companion/push/preferences/', {'kinds': {'streak_risk': False, 'session_forgotten': True}, 'quiet_start': 22, 'quiet_end': 7}, format='json').json()
-        self.assertEqual(data['kinds'], {'routine_changed': True, 'ticket_redeemed': True, 'streak_risk': False, 'session_forgotten': True})
+        self.assertEqual(data['kinds'], {'routine_changed': True, 'ticket_redeemed': True, 'streak_risk': False, 'session_forgotten': True, 'session_comment': True})
         self.assertEqual((data['quiet_start'], data['quiet_end']), (22, 7))
         self.assertEqual(client.put('/api/v2/companion/push/preferences/', {'kinds': {'nope': True}}, format='json').status_code, 400)
         self.assertEqual(client.put('/api/v2/companion/push/preferences/', {'quiet_start': 24}, format='json').status_code, 400)

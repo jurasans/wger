@@ -180,3 +180,55 @@ class MemberStoreBlock(models.Model):
     class Meta:
         app_label = 'companion_gym'
         unique_together = [('user', 'item_key')]
+
+
+class MemberWeightHidden(models.Model):
+    """S-203 - the member's body weight is hidden from their own screens by a trainer. No row means it is shown."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_weight_hidden')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+
+
+class SessionComment(models.Model):
+    """S-170 - a comment a trainer left on a member's workout session. The member reads these under the session, in the
+    Actions screen and as a push; `read_at` is when the member opened them."""
+
+    session = models.ForeignKey('manager.WorkoutSession', on_delete=models.CASCADE, related_name='companion_comments')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    author_name = models.CharField(max_length=150)
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+        ordering = ['created_at']
+
+
+class SavedMeal(models.Model):
+    """S-167 - a named set of foods a member logs in one tap. Logging writes ordinary diary entries, so this table only
+    remembers the recipe; editing it changes future logs only."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_saved_meals')
+    name = models.CharField(max_length=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+        ordering = ['name', 'id']
+
+
+class SavedMealItem(models.Model):
+    meal = models.ForeignKey(SavedMeal, on_delete=models.CASCADE, related_name='items')
+    ingredient = models.ForeignKey('nutrition.Ingredient', on_delete=models.CASCADE, related_name='+')
+    # Grams, or a count of `weight_unit` (an IngredientWeightUnit id) when the food was saved in a serving unit.
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    weight_unit = models.IntegerField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        app_label = 'companion_gym'
+        ordering = ['order', 'id']

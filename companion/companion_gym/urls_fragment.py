@@ -4,10 +4,42 @@
 # as companion_ledger's urls_fragment.py.
 from django.urls import path
 
-from . import checkin_status_views, economy_version_views, measurement_views, member_admin_views, store_block_views, views
+from . import (
+    checkin_status_views,
+    economy_version_views,
+    measurement_views,
+    member_admin_views,
+    saved_meal_views,
+    session_comment_views,
+    store_block_views,
+    views,
+    weight_entry_views,
+    weight_privacy_views,
+)
 from . import member_records_views as records
 
 urlpatterns = [
+    path('api/v2/companion/saved-meals/', saved_meal_views.saved_meals, name='companion_saved_meals'),
+    path('api/v2/companion/saved-meals/<int:meal_id>/', saved_meal_views.saved_meal_detail, name='companion_saved_meal'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/sessions/<uuid:session_id>/comments/',
+        session_comment_views.member_session_comments,
+        name='trainer_member_session_comments',
+    ),
+    path('api/v2/companion/session-comments/', session_comment_views.my_session_comments, name='companion_my_session_comments'),
+    path(
+        'api/v2/companion/session-comments/read/',
+        session_comment_views.mark_my_session_comments_read,
+        name='companion_my_session_comments_read',
+    ),
+    path('api/v2/trainer/members/<int:user_id>/weight/', weight_entry_views.member_weight, name='trainer_member_weight'),
+    path('api/v2/trainer/members/hide-weight/', weight_privacy_views.gym_weight_hidden, name='trainer_hidden_weights'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/hide-weight/',
+        weight_privacy_views.member_weight_hidden,
+        name='trainer_member_hide_weight',
+    ),
+    path('api/v2/companion/hide-weight/', weight_privacy_views.my_weight_hidden, name='companion_my_hide_weight'),
     path(
         'api/v2/trainer/members/<int:user_id>/store-blocks/',
         store_block_views.member_store_blocks,

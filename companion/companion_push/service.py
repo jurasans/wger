@@ -106,6 +106,10 @@ MESSAGES = {
         'en': ('Your routine changed', '{author} updated {routine}.'),
         'he': ('התוכנית שלך השתנתה', '{author} עדכן/ה את {routine}.'),
     },
+    'session_comment': {
+        'en': ('A comment from your trainer', '{author} on your {date} session: {text}'),
+        'he': ('הערה מהמאמן שלך', '{author} על האימון מתאריך {date}: {text}'),
+    },
     'ticket_redeemed': {
         'en': ('Ticket redeemed', 'Your {item} was marked as redeemed.'),
         'he': ('הכרטיס מומש', 'ה{item} שלך סומן כמומש.'),
