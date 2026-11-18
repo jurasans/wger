@@ -49,3 +49,9 @@ COMPANION_WEBHOOK_ALLOW_PRIVATE = os.environ.get('COMPANION_WEBHOOK_ALLOW_PRIVAT
 
 # S-143 - gym trainers/managers may add and edit exercises through wger's own exercise API (see the backend's module).
 AUTHENTICATION_BACKENDS = (*AUTHENTICATION_BACKENDS, 'wger.companion_gym.exercise_permissions.GymRoleExerciseBackend')
+
+# Custom foods' backing ingredients and members' personal serving units stay out of everyone else's ingredient API.
+REST_FRAMEWORK = {  # noqa: F405
+    **REST_FRAMEWORK,  # noqa: F405
+    'DEFAULT_FILTER_BACKENDS': (*REST_FRAMEWORK['DEFAULT_FILTER_BACKENDS'], 'wger.companion_gym.privacy.HidePrivateFoodsBackend'),  # noqa: F405
+}

@@ -240,6 +240,27 @@ def validate_headers(headers) -> dict:
     return cleaned
 
 
+ALLOWED_SUCCESS_STATUSES = (200, 201, 202, 204, 301, 302, 303, 307, 308)
+
+
+def validate_success_statuses(value) -> list:
+    """Returns the cleaned sorted list; raises ValueError('success_statuses_invalid') unless it is a non-empty list of
+    statuses from ALLOWED_SUCCESS_STATUSES."""
+    if not isinstance(value, list) or not value:
+        raise ValueError('success_statuses_invalid')
+    try:
+        cleaned = sorted({int(v) for v in value})
+    except (TypeError, ValueError):
+        raise ValueError('success_statuses_invalid')
+    if any(v not in ALLOWED_SUCCESS_STATUSES for v in cleaned):
+        raise ValueError('success_statuses_invalid')
+    return cleaned
+
+
+def is_success(webhook: TicketWebhook, status) -> bool:
+    return status is not None and status in (webhook.success_statuses or [200])
+
+
 def request_body(webhook: TicketWebhook, payload: dict) -> bytes:
     if webhook.body_template.strip():
         return render_template(webhook.body_template, payload)
@@ -247,7 +268,7 @@ def request_body(webhook: TicketWebhook, payload: dict) -> bytes:
 
 
 def _post(webhook: TicketWebhook, delivery: WebhookDelivery):
-    """(http status or None, error text). Only a 200 counts as delivered."""
+    """(http status or None, error text). Only a status the webhook lists as a success (200 by default) counts as delivered."""
     try:
         validate_target(webhook.url)
     except BadTarget as err:
@@ -264,8 +285,8 @@ def _post(webhook: TicketWebhook, delivery: WebhookDelivery):
         response = requests.post(webhook.url, data=body, headers=headers, timeout=REQUEST_TIMEOUT, allow_redirects=False)
     except requests.RequestException as err:
         return None, f'{type(err).__name__}'[:300]
-    if response.status_code == 200:
-        return 200, ''
+    if is_success(webhook, response.status_code):
+        return response.status_code, ''
     return response.status_code, f'http_{response.status_code}'
 
 
@@ -295,7 +316,7 @@ def attempt(delivery_id):
     delivery.attempts += 1
     delivery.last_status = status
     delivery.last_error = error
-    if status == 200:
+    if webhook.enabled and not error and is_success(webhook, status):
         delivery.state = WebhookDelivery.State.DELIVERED
         delivery.delivered_at = now
     elif not webhook.enabled or now >= delivery.give_up_at:

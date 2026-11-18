@@ -6,11 +6,14 @@ from django.urls import path
 
 from . import (
     checkin_status_views,
+    custom_food_views,
     economy_version_views,
     measurement_views,
     member_admin_views,
+    personal_unit_views,
     saved_meal_views,
     session_comment_views,
+    simple_mode_views,
     store_block_views,
     views,
     weight_entry_views,
@@ -19,6 +22,10 @@ from . import (
 from . import member_records_views as records
 
 urlpatterns = [
+    path('api/v2/companion/custom-foods/', custom_food_views.custom_foods, name='companion_custom_foods'),
+    path('api/v2/companion/custom-foods/<int:food_id>/', custom_food_views.custom_food_detail, name='companion_custom_food'),
+    path('api/v2/companion/units/', personal_unit_views.personal_units, name='companion_personal_units'),
+    path('api/v2/companion/units/<int:unit_id>/', personal_unit_views.personal_unit_detail, name='companion_personal_unit'),
     path('api/v2/companion/saved-meals/', saved_meal_views.saved_meals, name='companion_saved_meals'),
     path('api/v2/companion/saved-meals/<int:meal_id>/', saved_meal_views.saved_meal_detail, name='companion_saved_meal'),
     path(
@@ -40,6 +47,13 @@ urlpatterns = [
         name='trainer_member_hide_weight',
     ),
     path('api/v2/companion/hide-weight/', weight_privacy_views.my_weight_hidden, name='companion_my_hide_weight'),
+    path('api/v2/trainer/members/simple-mode/', simple_mode_views.gym_simple_mode, name='trainer_simple_modes'),
+    path(
+        'api/v2/trainer/members/<int:user_id>/simple-mode/',
+        simple_mode_views.member_simple_mode,
+        name='trainer_member_simple_mode',
+    ),
+    path('api/v2/companion/simple-mode/', simple_mode_views.my_simple_mode, name='companion_my_simple_mode'),
     path(
         'api/v2/trainer/members/<int:user_id>/store-blocks/',
         store_block_views.member_store_blocks,

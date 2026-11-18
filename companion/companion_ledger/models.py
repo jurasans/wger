@@ -105,6 +105,10 @@ class FinishedRow(models.Model):
         constraints = [models.UniqueConstraint(fields=['session', 'row_key'], name='companion_finished_row_unique')]
 
 
+def default_success_statuses():
+    return [200]
+
+
 class TicketWebhook(models.Model):
     """S-130 - the automation attached to one ticket definition: when a copy is consumed the server POSTs to `url`.
     `scope` 'gym' is a gym ticket definition (configured by gym staff), 'personal' is a ticket a member defined for
@@ -124,6 +128,8 @@ class TicketWebhook(models.Model):
     enabled = models.BooleanField(default=True)
     body_template = models.TextField(blank=True, default='')
     headers = models.JSONField(blank=True, default=dict)
+    # HTTP statuses that count as delivered (some endpoints, e.g. a Google Apps Script web app, answer a POST with 302).
+    success_statuses = models.JSONField(blank=True, default=default_success_statuses)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

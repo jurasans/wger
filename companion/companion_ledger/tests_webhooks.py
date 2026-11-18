@@ -234,6 +234,25 @@ class WebhookDeliveryTest(WebhookTestCase):
             webhooks.deliver_due()
         post.assert_not_called()
 
+    def test_a_302_is_a_failure_by_default_and_a_success_once_it_is_selected(self):
+        done, _ = self.attempt(302)
+        self.assertEqual(self.delivery.state, 'pending')
+        self.assertEqual(self.delivery.last_error, 'http_302')
+        response = self.put(self.manager, {'success_statuses': [200, 302]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['success_statuses'], [200, 302])
+        self.make_due()
+        self.attempt(302)
+        self.assertEqual(self.delivery.state, 'delivered')
+        self.assertEqual(self.delivery.last_status, 302)
+
+    def test_only_selected_statuses_count_and_the_list_must_be_valid(self):
+        self.put(self.manager, {'success_statuses': [302]})
+        self.attempt(200)
+        self.assertEqual(self.delivery.state, 'pending')
+        for bad in ([], [500], ['x'], 'ok', [200, 999]):
+            self.assertEqual(self.put(self.manager, {'success_statuses': bad}).status_code, 400, bad)
+
     def test_a_body_template_is_rendered_with_json_escaped_values_and_signed(self):
         self.put(self.manager, {'body_template': '{"text": "{{member.username}} used {{ticket.name}}", "user": {{member.id}}}'})
         done, calls = self.attempt(200)

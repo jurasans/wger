@@ -192,6 +192,17 @@ class MemberWeightHidden(models.Model):
         app_label = 'companion_gym'
 
 
+class MemberSimpleMode(models.Model):
+    """A trainer switched the member's app to simple mode: no locked features, no plan notes, an exercise picture on
+    start. No row means the full app."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_simple_mode')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+
+
 class SessionComment(models.Model):
     """S-170 - a comment a trainer left on a member's workout session. The member reads these under the session, in the
     Actions screen and as a push; `read_at` is when the member opened them."""
@@ -232,3 +243,53 @@ class SavedMealItem(models.Model):
     class Meta:
         app_label = 'companion_gym'
         ordering = ['order', 'id']
+
+
+class CustomFood(models.Model):
+    """A named collection of ingredients logged as ONE diary item. `ingredient` is a hidden backing wger Ingredient with
+    per-100g values computed from the items, because a diary entry needs a real ingredient. Editing makes a new backing
+    ingredient and repoints this row; the old one stays so past diary entries keep their numbers."""
+
+    PORTION_CHOICES = [('grams', 'grams'), ('units', 'units')]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_custom_foods')
+    name = models.CharField(max_length=60)
+    portion_type = models.CharField(max_length=5, choices=PORTION_CHOICES)
+    unit_name = models.CharField(max_length=40, default='serving')
+    unit_count = models.PositiveIntegerField(default=1)
+    cooked_weight_g = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    # The weight the backing ingredient's per-100g values are measured over.
+    total_grams = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    ingredient = models.ForeignKey('nutrition.Ingredient', on_delete=models.CASCADE, related_name='+')
+    weight_unit = models.IntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'companion_gym'
+        ordering = ['name', 'id']
+
+
+class CustomFoodItem(models.Model):
+    food = models.ForeignKey(CustomFood, on_delete=models.CASCADE, related_name='items')
+    ingredient = models.ForeignKey('nutrition.Ingredient', on_delete=models.CASCADE, related_name='+')
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    weight_unit = models.IntegerField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        app_label = 'companion_gym'
+        ordering = ['order', 'id']
+
+
+class PersonalUnit(models.Model):
+    """A serving unit a member made for any food ("my mug = 350 g"). Backed by a real IngredientWeightUnit so diary
+    entries can reference it; wger's LogItem FK cascades, so removing one only sets `retired_at` and the row stays for
+    old entries. Editing retires the old row and makes a new one."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='companion_personal_units')
+    unit = models.OneToOneField('nutrition.IngredientWeightUnit', on_delete=models.CASCADE, related_name='personal')
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'companion_gym'
