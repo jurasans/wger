@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import F, Window
+from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -19,8 +21,11 @@ from rest_framework.response import Response
 from wger.measurements.api.serializers import CategorySerializer, MeasurementSerializer
 from wger.measurements.models import Category, Measurement
 from wger.measurements.models.measurement import MeasurementSource
+from wger.weight.api.serializers import WeightEntrySerializer
 
 MAX_ENSURED = 50
+DEFAULT_PER_CATEGORY = 60
+MAX_PER_CATEGORY = 200
 
 
 def _lock_user(user):
@@ -102,3 +107,43 @@ def upsert_measurement(request):
         for extra in extras:
             extra.delete()
     return Response(MeasurementSerializer(saved).data, status=status.HTTP_200_OK if keep else status.HTTP_201_CREATED)
+
+
+def _bounded(raw, default, low, high):
+    try:
+        return max(low, min(high, int(raw)))
+    except (TypeError, ValueError):
+        return default
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def history(request):
+    """The Metrics screen's whole read in one response: every category of the user (wger's own CategorySerializer shape)
+    each carrying `measurements`, its latest `per_category` rows newest first (MeasurementSerializer shape; default 60,
+    clamped 1..200). `weight=N` (1..200) adds `weight`, the latest N body-weight entries in WeightEntrySerializer shape
+    and the user's weight unit, so a screen that charts weight needs no second request. Read-only, request.user's own
+    data only. Two queries (categories, one windowed read of the measurements) instead of one per category."""
+    per_category = _bounded(request.query_params.get('per_category'), DEFAULT_PER_CATEGORY, 1, MAX_PER_CATEGORY)
+    categories = list(Category.objects.filter(user=request.user))
+
+    by_category = {category.pk: [] for category in categories}
+    newest_first = Measurement.objects.filter(category__user=request.user).annotate(
+        rank=Window(RowNumber(), partition_by=F('category_id'), order_by=[F('date').desc(), F('id').desc()])
+    )
+    for row in Measurement.objects.filter(pk__in=newest_first.filter(rank__lte=per_category).values('pk')).order_by(
+        '-date', '-id'
+    ):
+        by_category[row.category_id].append(row)
+
+    payload = {'categories': []}
+    for category in categories:
+        data = CategorySerializer(category).data
+        data['measurements'] = MeasurementSerializer(by_category[category.pk], many=True).data
+        payload['categories'].append(data)
+
+    if 'weight' in request.query_params:
+        count = _bounded(request.query_params.get('weight'), DEFAULT_PER_CATEGORY, 1, MAX_PER_CATEGORY)
+        rows = Measurement.body_weight_for(request.user).select_related('category').order_by('-date', '-id')[:count]
+        payload['weight'] = WeightEntrySerializer(rows, many=True, context={'request': request}).data
+    return Response(payload)

@@ -155,4 +155,5 @@ urlpatterns = [
     ),
     path('api/v2/measurement-tools/ensure-categories/', measurement_views.ensure_categories, name='measurement_ensure_categories'),
     path('api/v2/measurement-tools/upsert/', measurement_views.upsert_measurement, name='measurement_upsert'),
+    path('api/v2/measurement-tools/history/', measurement_views.history, name='measurement_history'),
 ]
