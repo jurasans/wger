@@ -325,5 +325,15 @@ def arrange_from_request(data):
             datetime_end=(end if timezone.is_aware(end) else timezone.make_aware(end)) if end else None,
             impression='2',
         )
+        earned = row.get('earned')
+        if earned:
+            EarnedSession.objects.create(
+                session=session,
+                user=user,
+                session_date=start.date().isoformat(),
+                copper=earned['copper'],
+                lines=earned.get('lines', []),
+                streak_length=earned.get('streak_length', 0),
+            )
         created['sessions'].append(str(session.id))
     return created

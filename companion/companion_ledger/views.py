@@ -32,7 +32,7 @@ from . import entitlements, freezes
 from .accrual import lifetime_copper
 from .catalog import Rejection, price_of
 from .economy import DEFAULTS, OPTIONS, effective_economy, store_active
-from .models import LedgerEntry
+from .models import EarnedSession, LedgerEntry
 from .serializers import LedgerEntrySerializer
 
 
@@ -199,6 +199,27 @@ def ledger_inventory(request):
     paginator = LimitOffsetPagination()
     page = paginator.paginate_queryset(entries, request)
     return paginator.get_paginated_response(LedgerEntrySerializer(page, many=True).data)
+
+
+@api_view()
+@permission_classes([IsAuthenticated])
+def ledger_earned_sessions(request):
+    rows = EarnedSession.objects.filter(user=request.user)
+    since = request.query_params.get('since')
+    if since:
+        rows = rows.filter(session_date__gte=since)
+    return Response(
+        [
+            {
+                'session': r.session_id,
+                'session_date': r.session_date,
+                'copper': r.copper,
+                'lines': r.lines,
+                'streak_length': r.streak_length,
+            }
+            for r in rows.order_by('-session_date', '-session_id')
+        ]
+    )
 
 
 def _is_trainer(user) -> bool:

@@ -20,6 +20,7 @@ urlpatterns = [
     path('api/v2/ledger/economy/', views.economy_sheet, name='ledger_economy'),
     path('api/v2/ledger/balance/', views.ledger_balance, name='ledger_balance'),
     path('api/v2/ledger/inventory/', views.ledger_inventory, name='ledger_inventory'),
+    path('api/v2/ledger/earned-sessions/', views.ledger_earned_sessions, name='ledger_earned_sessions'),
     # S-24: trainer-only, gym-scoped (reuses wger's gym/trainer relationships).
     path('api/v2/ledger/gym-consumables/', views.ledger_gym_consumables, name='ledger_gym_consumables'),
     path('api/v2/ledger/gym-consume/', views.ledger_gym_consume, name='ledger_gym_consume'),
