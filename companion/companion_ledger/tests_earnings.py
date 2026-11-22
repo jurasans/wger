@@ -43,7 +43,12 @@ class EarnRulesTest(SimpleTestCase):
         capped = earn.price_session(ECONOMY, set_count=0, pr_count=0, adherent=False, streak_length=1000, minutes=0)
         self.assertEqual(next(line['copper'] for line in capped['lines'] if line['key'] == 'streak_bonus'), EARN['streak_bonus_cap'])
         timed = earn.price_session(ECONOMY, set_count=0, pr_count=0, adherent=False, streak_length=0, minutes=45)
-        self.assertEqual(next(line['copper'] for line in timed['lines'] if line['key'] == 'per_minute'), 45)
+        self.assertEqual(next(line['copper'] for line in timed['lines'] if line['key'] == 'per_minute'), 45 * EARN['per_minute'])
+
+    def test_worked_example_thirty_minutes_twenty_sets_one_pr_adherent_streak_five(self):
+        priced = earn.price_session(ECONOMY, set_count=20, pr_count=1, adherent=True, streak_length=5, minutes=30)
+        self.assertEqual(EARN['per_minute'] * 30, 23490)
+        self.assertEqual(priced['total'], 1000 + 20 * 100 + 2000 + 5000 + 1500 + 23490)
 
     def test_streak_lengths_follow_the_grace_window(self):
         d = '2026-06-01'

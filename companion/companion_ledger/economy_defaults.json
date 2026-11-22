@@ -5,14 +5,14 @@
     "gold_per_platinum": 500
   },
   "earn": {
-    "session_complete": 200,
-    "per_logged_set": 250,
-    "per_pr": 1000,
-    "full_adherence": 3000,
-    "streak_bonus_per_length": 333,
-    "streak_bonus_cap": 10000,
-    "per_minute": 1,
-    "idle_gap_cap_minutes": 6
+    "session_complete": 1000,
+    "per_logged_set": 100,
+    "per_pr": 2000,
+    "full_adherence": 5000,
+    "streak_bonus_per_length": 300,
+    "streak_bonus_cap": 3000,
+    "per_minute": 783,
+    "idle_gap_cap_minutes": 5
   },
   "streak": {
     "grace_rest_days": 4,
