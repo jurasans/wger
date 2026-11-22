@@ -5,13 +5,13 @@
     "gold_per_platinum": 500
   },
   "earn": {
-    "session_complete": 1000,
+    "session_complete": 2500,
     "per_logged_set": 100,
-    "per_pr": 2000,
-    "full_adherence": 5000,
+    "per_pr": 500,
+    "full_adherence": 2500,
     "streak_bonus_per_length": 300,
-    "streak_bonus_cap": 3000,
-    "per_minute": 783,
+    "streak_bonus_cap": 1500,
+    "per_minute": 667,
     "idle_gap_cap_minutes": 5
   },
   "streak": {

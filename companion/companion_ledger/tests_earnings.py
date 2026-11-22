@@ -47,8 +47,8 @@ class EarnRulesTest(SimpleTestCase):
 
     def test_worked_example_thirty_minutes_twenty_sets_one_pr_adherent_streak_five(self):
         priced = earn.price_session(ECONOMY, set_count=20, pr_count=1, adherent=True, streak_length=5, minutes=30)
-        self.assertEqual(EARN['per_minute'] * 30, 23490)
-        self.assertEqual(priced['total'], 1000 + 20 * 100 + 2000 + 5000 + 1500 + 23490)
+        self.assertEqual(EARN['per_minute'] * 30, 20010)
+        self.assertEqual(priced['total'], 2500 + 20 * 100 + 500 + 2500 + 1500 + 20010)
 
     def test_streak_lengths_follow_the_grace_window(self):
         d = '2026-06-01'
