@@ -314,6 +314,16 @@ class EconomySheetTest(APITestCase):
             for key, allowed in keys.items():
                 self.assertIn(DEFAULTS[section][key], allowed)
 
+    def test_a_matching_etag_revalidates_with_an_empty_304(self):
+        self.client.force_authenticate(User.objects.create_user('lifter', password='x'))
+        first = self.client.get('/api/v2/ledger/economy/')
+        etag = first.headers['ETag']
+        self.assertIn('no-cache', first.headers['Cache-Control'])
+        again = self.client.get('/api/v2/ledger/economy/', HTTP_IF_NONE_MATCH=etag)
+        self.assertEqual(again.status_code, 304)
+        self.assertEqual(again.content, b'')
+        self.assertEqual(self.client.get('/api/v2/ledger/economy/', HTTP_IF_NONE_MATCH='"stale"').status_code, 200)
+
 
 class FreePurchaseWithNegativeBalanceTest(LedgerEarningsTestCase):
     def test_a_free_purchase_is_not_blocked_by_a_negative_balance_but_a_paid_one_is(self):

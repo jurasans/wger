@@ -13,6 +13,8 @@
 # The one exception is the gym-scoped trainer pair at the bottom (S-24):
 # reading every member's unconsumed trainer-consumable items, and consuming
 # one, without minting a token per member.
+import hashlib
+import json
 import uuid
 
 from django.contrib.auth.models import User
@@ -326,8 +328,15 @@ def ledger_gym_consume(request):
 @permission_classes([IsAuthenticated])
 def economy_sheet(request):
     """The app-wide economy defaults the SPA downloads at startup and caches for a day; a gym's overrides come
-    separately from gym/economy/."""
-    return Response({'defaults': DEFAULTS, 'options': OPTIONS})
+    separately from gym/economy/. The sheet only changes on deploy, so a revalidation that still matches is a bodiless
+    304 and the browser serves its cached copy."""
+    headers = {'ETag': _ECONOMY_ETAG, 'Cache-Control': 'private, no-cache'}
+    if _ECONOMY_ETAG in [t.strip() for t in request.headers.get('If-None-Match', '').split(',')]:
+        return Response(status=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response({'defaults': DEFAULTS, 'options': OPTIONS}, headers=headers)
+
+
+_ECONOMY_ETAG = '"%s"' % hashlib.sha256(json.dumps({'defaults': DEFAULTS, 'options': OPTIONS}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 @api_view(['GET'])
