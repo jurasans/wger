@@ -179,6 +179,20 @@ def ticket_webhook(request, def_id):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+def ticket_webhook_test(request, def_id):
+    """Sends one test call right away and answers with how the endpoint replied (`ok` uses the webhook's success list)."""
+    scope, refused, owner = _scope_for(request, def_id)
+    if scope is None:
+        return Response(status=refused)
+    webhook = TicketWebhook.objects.filter(ticket_def_id=def_id, scope=scope).first()
+    if webhook is None:
+        return Response(status=status.HTTP_404_NOT_FOUND)
+    code, error = webhooks.send_test(webhook, owner, request.user)
+    return Response({'ok': not error, 'status': code, 'error': error})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def webhook_delivery_retry(request, delivery_id):
     delivery = WebhookDelivery.objects.select_related('webhook').filter(pk=delivery_id).first()
     if delivery is None:

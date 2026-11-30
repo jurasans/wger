@@ -234,6 +234,18 @@ class WebhookDeliveryTest(WebhookTestCase):
         self.delivery.refresh_from_db()
         return done, calls
 
+    def test_a_test_call_uses_the_saved_settings_and_records_nothing(self):
+        self.put(self.manager, {'body_template': '{"silver": {{ticket.price_silver}}, "event": "{{event}}"}', 'success_statuses': [302]})
+        test_url = self.url() + 'test/'
+        with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(302)) as post:
+            response = self.as_user(self.manager).post(test_url, {}, format='json')
+        self.assertEqual(response.data, {'ok': True, 'status': 302, 'error': ''})
+        self.assertEqual(json.loads(post.call_args.kwargs['data']), {'silver': 5, 'event': 'ticket.test'})
+        self.assertEqual(WebhookDelivery.objects.count(), 1)
+        with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(500)):
+            self.assertEqual(self.as_user(self.manager).post(test_url, {}, format='json').data['error'], 'http_500')
+        self.assertEqual(self.as_user(self.member).post(test_url, {}, format='json').status_code, 403)
+
     def test_a_200_delivers_once_with_a_verifiable_signature_and_no_redirects(self):
         done, calls = self.attempt(200)
         self.assertEqual(self.delivery.state, 'delivered')

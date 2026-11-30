@@ -26,6 +26,9 @@ urlpatterns = [
     path('api/v2/ledger/gym-consume/', views.ledger_gym_consume, name='ledger_gym_consume'),
     path('api/v2/ledger/ticket-webhooks/<str:def_id>/', webhook_views.ticket_webhook, name='ledger_ticket_webhook'),
     path(
+        'api/v2/ledger/ticket-webhooks/<str:def_id>/test/', webhook_views.ticket_webhook_test, name='ledger_ticket_webhook_test'
+    ),
+    path(
         'api/v2/ledger/webhook-deliveries/<uuid:delivery_id>/retry/',
         webhook_views.webhook_delivery_retry,
         name='ledger_webhook_delivery_retry',

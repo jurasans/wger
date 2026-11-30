@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import socket
+import uuid
 from datetime import timedelta
 from urllib.parse import urlparse
 
@@ -310,6 +311,19 @@ def _post(webhook: TicketWebhook, delivery: WebhookDelivery):
     if is_success(webhook, response.status_code):
         return response.status_code, ''
     return response.status_code, f'http_{response.status_code}'
+
+
+def send_test(webhook: TicketWebhook, owner, sender):
+    """One call with the webhook's saved settings and this ticket's real values, as if `sender` had just used a copy for
+    `owner`. Nothing is consumed or recorded and nothing is retried. Returns (http status or None, error text)."""
+    from types import SimpleNamespace
+
+    entry = LedgerEntry(user=owner, kind=LedgerEntry.Kind.CONSUME, at=timezone.now())
+    if sender.id != owner.id:
+        entry.meta = {'consumed_by': sender.id, 'consumed_by_username': sender.username}
+    delivery_id = uuid.uuid4()
+    payload = {**build_payload(webhook, entry, delivery_id), 'event': 'ticket.test'}
+    return _post(webhook, SimpleNamespace(id=delivery_id, payload=payload))
 
 
 def attempt(delivery_id):
