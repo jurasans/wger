@@ -95,6 +95,8 @@ def _serialize(webhook):
         'headers': webhook.headers,
         'success_statuses': webhook.success_statuses or [200],
         'allowed_success_statuses': list(webhooks.ALLOWED_SUCCESS_STATUSES),
+        'events': webhook.events or ['ticket.consumed'],
+        'allowed_events': list(webhooks.EVENTS),
         'body_variables': webhooks.VARIABLES,
         'default_body_template': webhooks.default_template(),
         'private_targets_allowed': webhooks.allow_private_targets(),
@@ -156,6 +158,13 @@ def ticket_webhook(request, def_id):
         except ValueError as err:
             return Response({'detail': str(err)}, status=status.HTTP_400_BAD_REQUEST)
 
+    events = None
+    if 'events' in request.data:
+        try:
+            events = webhooks.validate_events(request.data['events'])
+        except ValueError as err:
+            return Response({'detail': str(err)}, status=status.HTTP_400_BAD_REQUEST)
+
     if webhook is None:
         gym_id = request.user.userprofile.gym_id if scope == TicketWebhook.Scope.GYM else None
         webhook = TicketWebhook(
@@ -169,6 +178,8 @@ def ticket_webhook(request, def_id):
         webhook.body_template = body_template
     if success_statuses is not None:
         webhook.success_statuses = success_statuses
+    if events is not None:
+        webhook.events = events
     if 'enabled' in request.data:
         webhook.enabled = bool(request.data['enabled'])
     if request.data.get('regenerate_secret'):

@@ -194,6 +194,29 @@ class WebhookQueueTest(WebhookTestCase):
             {'id': def_id, 'scope': 'personal', 'name': 'My treat', 'description': '', 'price_copper': 1000, 'price_silver': 10},
         )
 
+    def test_a_purchase_fires_only_when_selected_and_a_gift_never_does(self):
+        self.put(self.manager, {'url': HOOK})
+        buy = lambda meta=None: LedgerEntry.objects.create(
+            id=uuid.uuid4(), user=self.member, kind='purchase', item_key=f'ticket:{self.def_id}', cost_copper=500, meta=meta
+        )
+        buy()
+        self.assertEqual(WebhookDelivery.objects.count(), 0)
+        self.assertEqual(self.put(self.manager, {'events': ['ticket.purchased', 'nope']}).data, {'detail': 'events_invalid'})
+        self.assertEqual(self.put(self.manager, {'events': []}).status_code, 400)
+        response = self.put(self.manager, {'events': ['ticket.purchased', 'ticket.consumed']})
+        self.assertEqual(response.data['events'], ['ticket.consumed', 'ticket.purchased'])
+        entry = buy()
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.consume_id, delivery.payload['event']), (entry.id, 'ticket.purchased'))
+        buy({'gifted_by': self.trainer.id})
+        self.consume(self.member, self.def_id)
+        self.assertEqual(
+            sorted(WebhookDelivery.objects.values_list('payload__event', flat=True)), ['ticket.consumed', 'ticket.purchased']
+        )
+        self.put(self.manager, {'events': ['ticket.purchased']})
+        self.consume(self.member, self.def_id)
+        self.assertEqual(WebhookDelivery.objects.count(), 2)
+
     def test_no_delivery_without_a_webhook_or_when_disabled_or_for_other_tickets(self):
         self.consume(self.member, self.def_id)
         self.put(self.manager, {'url': HOOK, 'enabled': False})

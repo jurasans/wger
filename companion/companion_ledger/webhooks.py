@@ -125,7 +125,7 @@ def build_payload(webhook: TicketWebhook, entry: LedgerEntry, delivery_id) -> di
     if meta.get('consumed_by'):
         consumed_by = {'id': meta['consumed_by'], 'username': meta.get('consumed_by_username', '')}
     return {
-        'event': 'ticket.consumed',
+        'event': event_for(entry),
         'delivery_id': str(delivery_id),
         'occurred_at': entry.at.isoformat(),
         'ticket': {
@@ -141,15 +141,35 @@ def build_payload(webhook: TicketWebhook, entry: LedgerEntry, delivery_id) -> di
     }
 
 
+EVENTS = ('ticket.consumed', 'ticket.purchased')
+
+
+def event_for(entry: LedgerEntry):
+    """'ticket.consumed' for a used copy, 'ticket.purchased' for a bought one (a trainer's free gift is not a purchase),
+    else None."""
+    if entry.kind == LedgerEntry.Kind.CONSUME:
+        return 'ticket.consumed'
+    if entry.kind == LedgerEntry.Kind.PURCHASE and 'gifted_by' not in (entry.meta or {}):
+        return 'ticket.purchased'
+    return None
+
+
+def validate_events(value) -> list:
+    if not isinstance(value, list) or not value or any(v not in EVENTS for v in value):
+        raise ValueError('events_invalid')
+    return [e for e in EVENTS if e in value]
+
+
 def webhook_for_consume(entry: LedgerEntry):
-    """The enabled webhook that applies to this consumption, or None. A personal webhook only fires for its owner's own
-    consumptions and a gym webhook only for members of its gym, so an id collision can never leak across them."""
-    if entry.kind != LedgerEntry.Kind.CONSUME or not entry.item_key.startswith(TICKET_COPY_PREFIX):
+    """The enabled webhook that applies to this consumption or purchase, or None. A personal webhook only fires for its
+    owner's own tickets and a gym webhook only for members of its gym, so an id collision can never leak across them."""
+    event = event_for(entry)
+    if event is None or not entry.item_key.startswith(TICKET_COPY_PREFIX):
         return None
     webhook = TicketWebhook.objects.filter(
         ticket_def_id=entry.item_key[len(TICKET_COPY_PREFIX) :], enabled=True
     ).first()
-    if webhook is None:
+    if webhook is None or event not in (webhook.events or ['ticket.consumed']):
         return None
     if webhook.scope == TicketWebhook.Scope.PERSONAL:
         return webhook if webhook.owner_id == entry.user_id else None

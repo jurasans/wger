@@ -56,5 +56,5 @@ def session_deleted(sender, instance, **kwargs):
 @receiver(post_save, sender=LedgerEntry)
 @disable_for_loaddata
 def ticket_consumed(sender, instance, created, **kwargs):
-    if created and instance.kind == LedgerEntry.Kind.CONSUME:
+    if created and instance.kind in (LedgerEntry.Kind.CONSUME, LedgerEntry.Kind.PURCHASE):
         webhooks.queue_for_consume(instance)

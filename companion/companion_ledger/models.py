@@ -109,8 +109,13 @@ def default_success_statuses():
     return [200]
 
 
+def default_events():
+    return ['ticket.consumed']
+
+
 class TicketWebhook(models.Model):
-    """S-130 - the automation attached to one ticket definition: when a copy is consumed the server POSTs to `url`.
+    """S-130 - the automation attached to one ticket definition: when a copy is consumed (and, if `events` says so,
+    bought) the server POSTs to `url`.
     `scope` 'gym' is a gym ticket definition (configured by gym staff), 'personal' is a ticket a member defined for
     themselves (configured by that member). One webhook per definition."""
 
@@ -130,6 +135,7 @@ class TicketWebhook(models.Model):
     headers = models.JSONField(blank=True, default=dict)
     # HTTP statuses that count as delivered (some endpoints, e.g. a Google Apps Script web app, answer a POST with 302).
     success_statuses = models.JSONField(blank=True, default=default_success_statuses)
+    events = models.JSONField(blank=True, default=default_events)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -138,8 +144,8 @@ class TicketWebhook(models.Model):
 
 
 class WebhookDelivery(models.Model):
-    """S-130 - the outbox row of one consumption, created in the same transaction as the consume (`consume` is
-    one-to-one, so a consumption can never queue twice) and retried by the worker until the endpoint answers 200."""
+    """S-130 - the outbox row of one consumption or purchase, created in the same transaction as that entry (`consume`
+    is one-to-one, so an entry can never queue twice) and retried by the worker until the endpoint answers 200."""
 
     class State(models.TextChoices):
         PENDING = 'pending', 'Pending'
