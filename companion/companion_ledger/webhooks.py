@@ -93,7 +93,7 @@ def _personal_ticket_name(user, def_id):
         .first()
     )
     meta = (definition.meta if definition else None) or {}
-    return meta.get('name') or '', meta.get('description') or ''
+    return meta.get('name') or '', meta.get('description') or '', meta.get('price_copper') or 0
 
 
 def _gym_ticket(def_id):
@@ -105,13 +105,21 @@ def _gym_ticket(def_id):
         return None
 
 
+def _silver(copper, user):
+    from .economy import effective_economy
+
+    gym_id = getattr(getattr(user, 'userprofile', None), 'gym_id', None)
+    silver = copper / effective_economy(gym_id)['currency']['copper_per_silver']
+    return int(silver) if silver == int(silver) else round(silver, 2)
+
+
 def build_payload(webhook: TicketWebhook, entry: LedgerEntry, delivery_id) -> dict:
     meta = entry.meta or {}
     if webhook.scope == TicketWebhook.Scope.GYM:
         definition = _gym_ticket(webhook.ticket_def_id)
-        name, description = (definition.name, definition.description) if definition else ('', '')
+        name, description, price = (definition.name, definition.description, definition.price_copper) if definition else ('', '', 0)
     else:
-        name, description = _personal_ticket_name(entry.user, webhook.ticket_def_id)
+        name, description, price = _personal_ticket_name(entry.user, webhook.ticket_def_id)
     consumed_by = {'id': entry.user_id, 'username': entry.user.username}
     if meta.get('consumed_by'):
         consumed_by = {'id': meta['consumed_by'], 'username': meta.get('consumed_by_username', '')}
@@ -119,7 +127,14 @@ def build_payload(webhook: TicketWebhook, entry: LedgerEntry, delivery_id) -> di
         'event': 'ticket.consumed',
         'delivery_id': str(delivery_id),
         'occurred_at': entry.at.isoformat(),
-        'ticket': {'id': webhook.ticket_def_id, 'scope': webhook.scope, 'name': name, 'description': description},
+        'ticket': {
+            'id': webhook.ticket_def_id,
+            'scope': webhook.scope,
+            'name': name,
+            'description': description,
+            'price_copper': price,
+            'price_silver': _silver(price, entry.user),
+        },
         'member': {'id': entry.user_id, 'username': entry.user.username},
         'consumed_by': consumed_by,
     }
@@ -177,7 +192,14 @@ SAMPLE_PAYLOAD = {
     'event': 'ticket.consumed',
     'delivery_id': '00000000-0000-0000-0000-000000000000',
     'occurred_at': '2026-01-01T12:00:00+00:00',
-    'ticket': {'id': 'ticket-id', 'scope': 'gym', 'name': 'Free coffee', 'description': 'One coffee'},
+    'ticket': {
+        'id': 'ticket-id',
+        'scope': 'gym',
+        'name': 'Free coffee',
+        'description': 'One coffee',
+        'price_copper': 2000,
+        'price_silver': 20,
+    },
     'member': {'id': 1, 'username': 'member'},
     'consumed_by': {'id': 1, 'username': 'member'},
 }
@@ -205,7 +227,7 @@ def render_template(template: str, payload: dict) -> bytes:
     values = flatten(payload)
 
     def sub(match):
-        value = values[match.group(1)]
+        value = values.get(match.group(1), '')
         return str(value) if isinstance(value, (int, float)) else json.dumps(str(value))[1:-1]
 
     return PLACEHOLDER.sub(sub, template).encode()

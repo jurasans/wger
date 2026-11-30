@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 # S-130 - configuring a ticket's webhook and watching its deliveries. A gym ticket's webhook belongs to gym staff, a
-# personal ticket's to the member who defined it; nobody else can see or change either (members of a gym only learn
+# personal ticket's to the member who defined it (and the trainers who manage that member); nobody else can see or change either (members of a gym only learn
 # that a gym ticket has one, through the ticket list).
 import uuid
 
@@ -34,14 +34,40 @@ def _owns_personal_ticket(user, def_id) -> bool:
     return entries.filter(kind=LedgerEntry.Kind.PURCHASE, item_key=f'ticket_def:{def_id}').exists()
 
 
-def _scope_for(user, def_id):
-    """('gym' | 'personal' | None, status code when refused). Gym staff configure gym tickets; the owner configures their
-    own personal ticket; anything else looks like it does not exist."""
+def _managed_member_owning(request, def_id):
+    """The member whose personal ticket this is, when the requester is a trainer who manages them, else None."""
+    if not _is_trainer(request.user):
+        return None
+    from django.http import Http404
+
+    from wger.companion_gym.member_admin_views import _manageable
+
+    owner_id = (
+        LedgerEntry.objects.filter(kind=LedgerEntry.Kind.PURCHASE, item_key=f'ticket_def:{def_id}')
+        .values_list('user_id', flat=True)
+        .first()
+    )
+    if owner_id is None:
+        return None
+    try:
+        member = _manageable(request, owner_id)
+    except Http404:
+        return None
+    return member if member is not None and _owns_personal_ticket(member, def_id) else None
+
+
+def _scope_for(request, def_id):
+    """(scope | None, status code when refused, whose ticket it is). Gym staff configure gym tickets; a personal ticket
+    is configured by its owner or by a trainer who manages that member; anything else looks like it does not exist."""
+    user = request.user
     if _gym_definition(user, def_id) is not None:
-        return (TicketWebhook.Scope.GYM, None) if _is_trainer(user) else (None, status.HTTP_403_FORBIDDEN)
+        return (TicketWebhook.Scope.GYM, None, user) if _is_trainer(user) else (None, status.HTTP_403_FORBIDDEN, None)
     if _owns_personal_ticket(user, def_id):
-        return TicketWebhook.Scope.PERSONAL, None
-    return None, status.HTTP_404_NOT_FOUND
+        return TicketWebhook.Scope.PERSONAL, None, user
+    member = _managed_member_owning(request, def_id)
+    if member is not None:
+        return TicketWebhook.Scope.PERSONAL, None, member
+    return None, status.HTTP_404_NOT_FOUND, None
 
 
 def _serialize_delivery(delivery):
@@ -79,7 +105,7 @@ def _serialize(webhook):
 @api_view(['GET', 'PUT', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def ticket_webhook(request, def_id):
-    scope, refused = _scope_for(request.user, def_id)
+    scope, refused, owner = _scope_for(request, def_id)
     if scope is None:
         return Response(status=refused)
     webhook = TicketWebhook.objects.filter(ticket_def_id=def_id).first()
@@ -133,7 +159,7 @@ def ticket_webhook(request, def_id):
     if webhook is None:
         gym_id = request.user.userprofile.gym_id if scope == TicketWebhook.Scope.GYM else None
         webhook = TicketWebhook(
-            ticket_def_id=def_id, scope=scope, owner=request.user, gym_id=gym_id, url=url, secret=webhooks.new_secret()
+            ticket_def_id=def_id, scope=scope, owner=owner, gym_id=gym_id, url=url, secret=webhooks.new_secret()
         )
     elif url:
         webhook.url = url
@@ -157,7 +183,7 @@ def webhook_delivery_retry(request, delivery_id):
     delivery = WebhookDelivery.objects.select_related('webhook').filter(pk=delivery_id).first()
     if delivery is None:
         return Response(status=status.HTTP_404_NOT_FOUND)
-    scope, refused = _scope_for(request.user, delivery.webhook.ticket_def_id)
+    scope, refused, _ = _scope_for(request, delivery.webhook.ticket_def_id)
     if scope is None or scope != delivery.webhook.scope:
         return Response(status=refused or status.HTTP_404_NOT_FOUND)
     return Response(_serialize_delivery(webhooks.retry_now(delivery)))

@@ -69,11 +69,20 @@ class WebhookConfigTest(WebhookTestCase):
         self.assertEqual(self.as_user(self.outsider_manager).get(self.url()).status_code, 404)
         self.assertEqual(self.put(self.outsider_manager, {'url': HOOK}).status_code, 404)
 
-    def test_the_owner_configures_a_personal_ticket_and_nobody_else_can(self):
+    def test_the_owner_and_their_trainers_configure_a_personal_ticket_and_nobody_else_can(self):
         def_id = self.personal_ticket(self.member)
         self.assertEqual(self.put(self.member, {'url': HOOK}, def_id).status_code, 200)
-        self.assertEqual(self.put(self.trainer, {'url': HOOK}, def_id).status_code, 404)
-        self.assertEqual(self.as_user(self.manager).get(self.url(def_id)).status_code, 404)
+        self.assertEqual(self.put(self.trainer, {'url': HOOK + '2'}, def_id).data['url'], HOOK + '2')
+        self.assertEqual(self.as_user(self.manager).get(self.url(def_id)).status_code, 200)
+        self.assertEqual(self.as_user(self.outsider_manager).get(self.url(def_id)).status_code, 404)
+        self.assertEqual(self.put(self.outsider_manager, {'url': HOOK}, def_id).status_code, 404)
+
+    def test_a_webhook_a_trainer_sets_up_belongs_to_the_member_and_fires_for_them(self):
+        def_id = self.personal_ticket(self.member)
+        self.put(self.trainer, {'url': HOOK}, def_id)
+        self.assertEqual(TicketWebhook.objects.get().owner, self.member)
+        self.consume(self.member, def_id)
+        self.assertEqual(WebhookDelivery.objects.get().payload['ticket']['price_silver'], 10)
 
     def test_a_deleted_personal_ticket_has_no_webhook(self):
         def_id = self.personal_ticket(self.member)
@@ -150,7 +159,10 @@ class WebhookQueueTest(WebhookTestCase):
         payload = delivery.payload
         self.assertEqual(payload['event'], 'ticket.consumed')
         self.assertEqual(payload['delivery_id'], str(delivery.id))
-        self.assertEqual(payload['ticket'], {'id': self.def_id, 'scope': 'gym', 'name': 'Massage', 'description': '30 min'})
+        self.assertEqual(
+            payload['ticket'],
+            {'id': self.def_id, 'scope': 'gym', 'name': 'Massage', 'description': '30 min', 'price_copper': 500, 'price_silver': 5},
+        )
         self.assertEqual(payload['member'], {'id': self.member.id, 'username': 'member'})
         self.assertEqual(payload['consumed_by'], payload['member'])
         entry.save()
@@ -177,7 +189,10 @@ class WebhookQueueTest(WebhookTestCase):
         self.put(self.member, {'url': HOOK}, def_id)
         self.consume(self.member, def_id)
         delivery = WebhookDelivery.objects.get()
-        self.assertEqual(delivery.payload['ticket'], {'id': def_id, 'scope': 'personal', 'name': 'My treat', 'description': ''})
+        self.assertEqual(
+            delivery.payload['ticket'],
+            {'id': def_id, 'scope': 'personal', 'name': 'My treat', 'description': '', 'price_copper': 1000, 'price_silver': 10},
+        )
 
     def test_no_delivery_without_a_webhook_or_when_disabled_or_for_other_tickets(self):
         self.consume(self.member, self.def_id)
