@@ -337,16 +337,16 @@ def _post(webhook: TicketWebhook, delivery: WebhookDelivery):
     return response.status_code, f'http_{response.status_code}'
 
 
-def send_test(webhook: TicketWebhook, owner, sender):
-    """One call with the webhook's saved settings and this ticket's real values, as if `sender` had just used a copy for
-    `owner`. Nothing is consumed or recorded and nothing is retried. Returns (http status or None, error text)."""
+def send_test(webhook: TicketWebhook, owner, sender, event='ticket.consumed'):
+    """One call with the webhook's saved settings and this ticket's real values, as if `sender` had just used (or bought)
+    a copy for `owner`, with `test` true. Nothing is consumed or recorded and nothing is retried. Returns (http status or None, error text)."""
     from types import SimpleNamespace
 
     entry = LedgerEntry(user=owner, kind=LedgerEntry.Kind.CONSUME, at=timezone.now())
     if sender.id != owner.id:
         entry.meta = {'consumed_by': sender.id, 'consumed_by_username': sender.username}
     delivery_id = uuid.uuid4()
-    payload = {**build_payload(webhook, entry, delivery_id), 'event': 'ticket.test', 'test': True}
+    payload = {**build_payload(webhook, entry, delivery_id), 'event': event, 'test': True}
     return _post(webhook, SimpleNamespace(id=delivery_id, payload=payload))
 
 

@@ -191,14 +191,18 @@ def ticket_webhook(request, def_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def ticket_webhook_test(request, def_id):
-    """Sends one test call right away and answers with how the endpoint replied (`ok` uses the webhook's success list)."""
+    """`{event}` (ticket.consumed by default, or ticket.purchased): sends one test call right away and answers with how the
+    endpoint replied (`ok` uses the webhook's success list)."""
     scope, refused, owner = _scope_for(request, def_id)
     if scope is None:
         return Response(status=refused)
     webhook = TicketWebhook.objects.filter(ticket_def_id=def_id, scope=scope).first()
     if webhook is None:
         return Response(status=status.HTTP_404_NOT_FOUND)
-    code, error = webhooks.send_test(webhook, owner, request.user)
+    event = request.data.get('event', 'ticket.consumed')
+    if event not in webhooks.EVENTS:
+        return Response({'detail': 'events_invalid'}, status=status.HTTP_400_BAD_REQUEST)
+    code, error = webhooks.send_test(webhook, owner, request.user, event)
     return Response({'ok': not error, 'status': code, 'error': error})
 
 

@@ -265,7 +265,11 @@ class WebhookDeliveryTest(WebhookTestCase):
         with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(302)) as post:
             response = self.as_user(self.manager).post(test_url, {}, format='json')
         self.assertEqual(response.data, {'ok': True, 'status': 302, 'error': ''})
-        self.assertEqual(json.loads(post.call_args.kwargs['data']), {'silver': 5, 'event': 'ticket.test', 'test': True})
+        self.assertEqual(json.loads(post.call_args.kwargs['data']), {'silver': 5, 'event': 'ticket.consumed', 'test': True})
+        with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(302)) as post:
+            self.as_user(self.manager).post(test_url, {'event': 'ticket.purchased'}, format='json')
+        self.assertEqual(json.loads(post.call_args.kwargs['data'])['event'], 'ticket.purchased')
+        self.assertEqual(self.as_user(self.manager).post(test_url, {'event': 'nope'}, format='json').status_code, 400)
         self.assertEqual(WebhookDelivery.objects.count(), 1)
         with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(500)):
             self.assertEqual(self.as_user(self.manager).post(test_url, {}, format='json').data['error'], 'http_500')
