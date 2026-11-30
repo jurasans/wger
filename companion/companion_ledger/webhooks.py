@@ -126,6 +126,7 @@ def build_payload(webhook: TicketWebhook, entry: LedgerEntry, delivery_id) -> di
         consumed_by = {'id': meta['consumed_by'], 'username': meta.get('consumed_by_username', '')}
     return {
         'event': event_for(entry),
+        'test': False,
         'delivery_id': str(delivery_id),
         'occurred_at': entry.at.isoformat(),
         'ticket': {
@@ -211,6 +212,7 @@ def flatten(payload: dict, prefix='') -> dict:
 
 SAMPLE_PAYLOAD = {
     'event': 'ticket.consumed',
+    'test': False,
     'delivery_id': '00000000-0000-0000-0000-000000000000',
     'occurred_at': '2026-01-01T12:00:00+00:00',
     'ticket': {
@@ -238,7 +240,7 @@ def default_template() -> str:
 
     text = json.dumps(placeholders(SAMPLE_PAYLOAD), indent=2)
     for name, value in VARIABLES.items():
-        if isinstance(value, (int, float)):
+        if isinstance(value, (bool, int, float)):
             text = text.replace('"{{%s}}"' % name, '{{%s}}' % name)
     return text
 
@@ -249,6 +251,8 @@ def render_template(template: str, payload: dict) -> bytes:
 
     def sub(match):
         value = values.get(match.group(1), '')
+        if isinstance(value, bool):
+            return 'true' if value else 'false'
         return str(value) if isinstance(value, (int, float)) else json.dumps(str(value))[1:-1]
 
     return PLACEHOLDER.sub(sub, template).encode()
@@ -342,7 +346,7 @@ def send_test(webhook: TicketWebhook, owner, sender):
     if sender.id != owner.id:
         entry.meta = {'consumed_by': sender.id, 'consumed_by_username': sender.username}
     delivery_id = uuid.uuid4()
-    payload = {**build_payload(webhook, entry, delivery_id), 'event': 'ticket.test'}
+    payload = {**build_payload(webhook, entry, delivery_id), 'event': 'ticket.test', 'test': True}
     return _post(webhook, SimpleNamespace(id=delivery_id, payload=payload))
 
 

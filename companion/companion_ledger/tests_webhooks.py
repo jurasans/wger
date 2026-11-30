@@ -158,6 +158,8 @@ class WebhookQueueTest(WebhookTestCase):
         self.assertEqual(delivery.consume_id, entry.id)
         payload = delivery.payload
         self.assertEqual(payload['event'], 'ticket.consumed')
+        self.assertIs(payload['test'], False)
+        self.assertIn('"test": {{test}}', webhooks.default_template())
         self.assertEqual(payload['delivery_id'], str(delivery.id))
         self.assertEqual(
             payload['ticket'],
@@ -258,12 +260,12 @@ class WebhookDeliveryTest(WebhookTestCase):
         return done, calls
 
     def test_a_test_call_uses_the_saved_settings_and_records_nothing(self):
-        self.put(self.manager, {'body_template': '{"silver": {{ticket.price_silver}}, "event": "{{event}}"}', 'success_statuses': [302]})
+        self.put(self.manager, {'body_template': '{"silver": {{ticket.price_silver}}, "event": "{{event}}", "test": {{test}}}', 'success_statuses': [302]})
         test_url = self.url() + 'test/'
         with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(302)) as post:
             response = self.as_user(self.manager).post(test_url, {}, format='json')
         self.assertEqual(response.data, {'ok': True, 'status': 302, 'error': ''})
-        self.assertEqual(json.loads(post.call_args.kwargs['data']), {'silver': 5, 'event': 'ticket.test'})
+        self.assertEqual(json.loads(post.call_args.kwargs['data']), {'silver': 5, 'event': 'ticket.test', 'test': True})
         self.assertEqual(WebhookDelivery.objects.count(), 1)
         with public_dns(), mock.patch('wger.companion_ledger.webhooks.requests.post', return_value=reply(500)):
             self.assertEqual(self.as_user(self.manager).post(test_url, {}, format='json').data['error'], 'http_500')
