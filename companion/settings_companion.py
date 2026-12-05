@@ -47,6 +47,10 @@ if importlib.util.find_spec('wger.companion_exercise_links'):
 # environment to allow them (e.g. a Home Assistant on the same LAN).
 COMPANION_WEBHOOK_ALLOW_PRIVATE = os.environ.get('COMPANION_WEBHOOK_ALLOW_PRIVATE', '').lower() in ('1', 'true', 'yes')
 
+# Reuse each worker thread's database connection: opening one costs ~10 ms, more than most requests' queries.
+DATABASES['default']['CONN_MAX_AGE'] = 60  # noqa: F405
+DATABASES['default']['CONN_HEALTH_CHECKS'] = True  # noqa: F405
+
 # Outermost, so the Server-Timing header covers every other middleware too.
 MIDDLEWARE = ['wger.companion_clientlog.timing.ServerTimingMiddleware', *MIDDLEWARE]  # noqa: F405
 
