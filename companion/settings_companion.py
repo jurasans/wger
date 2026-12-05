@@ -47,6 +47,9 @@ if importlib.util.find_spec('wger.companion_exercise_links'):
 # environment to allow them (e.g. a Home Assistant on the same LAN).
 COMPANION_WEBHOOK_ALLOW_PRIVATE = os.environ.get('COMPANION_WEBHOOK_ALLOW_PRIVATE', '').lower() in ('1', 'true', 'yes')
 
+# Outermost, so the Server-Timing header covers every other middleware too.
+MIDDLEWARE = ['wger.companion_clientlog.timing.ServerTimingMiddleware', *MIDDLEWARE]  # noqa: F405
+
 # S-143 - gym trainers/managers may add and edit exercises through wger's own exercise API (see the backend's module).
 AUTHENTICATION_BACKENDS = (*AUTHENTICATION_BACKENDS, 'wger.companion_gym.exercise_permissions.GymRoleExerciseBackend')
 

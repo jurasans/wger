@@ -334,3 +334,19 @@ class ClientEventTestCase(APITestCase):
         out = StringIO()
         call_command('export_client_events', '--exclude-user', 'ilia', stdout=out)
         self.assertEqual([e['username'] for e in json.loads(out.getvalue())['events']], ['alice'])
+
+
+class ServerTimingTests(APITestCase):
+    def test_every_response_carries_app_and_db_timing(self):
+        response = self.client.get('/api/v2/exercisecategory/')
+        self.assertEqual(response.status_code, 200)
+        self.assertRegex(response['Server-Timing'], r'^app;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ queries"$')
+
+    def test_a_slow_request_is_logged(self):
+        with self.settings(COMPANION_SLOW_REQUEST_MS=0):
+            from .timing import ServerTimingMiddleware
+            from django.http import HttpResponse
+            middleware = ServerTimingMiddleware(lambda request: HttpResponse())
+            with self.assertLogs('wger.companion.timing', 'WARNING') as logs:
+                middleware(type('Request', (), {'method': 'GET', 'path': '/x/'})())
+        self.assertIn('slow request GET /x/ 200', logs.output[0])
