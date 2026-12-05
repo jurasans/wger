@@ -5,7 +5,7 @@
 # file is never its own urlconf.
 from django.urls import path
 
-from . import aggregate_views, session_views, views, webhook_views
+from . import aggregate_views, bootstrap_views, session_views, views, webhook_views
 
 urlpatterns = [
     path('api/v2/ledger/purchase/', views.ledger_purchase, name='ledger_purchase'),
@@ -17,6 +17,8 @@ urlpatterns = [
     path('api/v2/companion/aggregates/logs/', aggregate_views.log_rows, name='companion_log_rows'),
     path('api/v2/companion/aggregates/latest-prs/', aggregate_views.latest_prs, name='companion_latest_prs'),
     path('api/v2/companion/aggregates/session-summaries/', aggregate_views.session_summaries, name='companion_session_summaries'),
+    path('api/v2/companion/aggregates/routine-exercises/', aggregate_views.routine_exercises, name='companion_routine_exercises'),
+    path('api/v2/companion/startup-reads/', bootstrap_views.startup_reads, name='companion_startup_reads'),
     path('api/v2/ledger/economy/', views.economy_sheet, name='ledger_economy'),
     path('api/v2/ledger/balance/', views.ledger_balance, name='ledger_balance'),
     path('api/v2/ledger/inventory/', views.ledger_inventory, name='ledger_inventory'),

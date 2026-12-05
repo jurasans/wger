@@ -229,3 +229,26 @@ class SessionSummariesTestCase(LatestPrsTestCase):
         self.assertEqual([(r['sets'], r['volume'], r['categories']) for r in rows], [(0, 0, []), (0, 0, [])])
         self.assertEqual(self.client.get(SUMMARIES_URL).status_code, 400)
         self.assertEqual(self.client.get(SUMMARIES_URL, {'session': 'nope'}).status_code, 400)
+
+
+class RoutineExercisesTestCase(RecoveryInputsTestCase):
+    def add(self, user, is_template=False):
+        exercise = Exercise.objects.create(category=self.press.category, license=self.press.license, license_author='t')
+        routine = Routine.objects.create(user=user, name='T', start='2026-01-01', end='2026-02-01', is_template=is_template)
+        day = Day.objects.create(routine=routine, order=1, name='D', description='', is_rest=False)
+        slot = Slot.objects.create(day=day, order=1, comment='')
+        SlotEntry.objects.create(slot=slot, order=1, exercise=exercise)
+        SlotEntry.objects.create(slot=slot, order=2, exercise=self.press)
+        return exercise
+
+    def test_lists_each_exercise_of_the_callers_own_non_template_routines_once(self):
+        mine = self.add(self.user)
+        template = self.add(self.user, is_template=True)
+        theirs = self.add(self.other)
+        ids = self.client.get('/api/v2/companion/aggregates/routine-exercises/').data
+        self.assertEqual(sorted(ids), sorted([self.press.pk, mine.pk]))
+        self.assertNotIn(template.pk, ids)
+        self.assertNotIn(theirs.pk, ids)
+
+    def test_needs_a_login(self):
+        self.assertEqual(APIClient().get('/api/v2/companion/aggregates/routine-exercises/').status_code, 403)

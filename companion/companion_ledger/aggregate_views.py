@@ -13,7 +13,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from wger.manager.models import WorkoutLog
+from wger.manager.models import SlotEntry, WorkoutLog
 
 from .earn import ASSISTANCE_WEIGHT_UNIT, latest_pr
 
@@ -187,3 +187,17 @@ def session_summaries(request):
             for session_id in ids
         ]
     )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def routine_exercises(request):
+    """Ids of every exercise in the caller's own non-template routines, which is all the Stats exercise picker needs;
+    reading it off each routine's structure cost one request per routine."""
+    ids = (
+        SlotEntry.objects.filter(slot__day__routine__user=request.user, slot__day__routine__is_template=False)
+        .order_by('exercise_id')
+        .values_list('exercise_id', flat=True)
+        .distinct()
+    )
+    return Response(list(ids))
