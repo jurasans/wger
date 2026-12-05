@@ -350,3 +350,10 @@ class ServerTimingTests(APITestCase):
             with self.assertLogs('wger.companion.timing', 'WARNING') as logs:
                 middleware(type('Request', (), {'method': 'GET', 'path': '/x/'})())
         self.assertIn('slow request GET /x/ 200', logs.output[0])
+
+
+class JwtConfigCacheTests(APITestCase):
+    def test_the_signing_key_is_parsed_once_per_process(self):
+        from allauth.headless.tokens.strategies.jwt import internal
+
+        self.assertIs(internal._get_jwt_config(), internal._get_jwt_config())
