@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from django.urls import path
 
-from . import apply_views, copy_views, revision_views, template_views, views
+from . import alternatives_views, apply_views, copy_views, revision_views, template_views, views
 
 urlpatterns = [
     path('api/v2/companion/routine-versions/', views.versions, name='companion_routine_versions'),
@@ -14,5 +14,11 @@ urlpatterns = [
     ),
     path('api/v2/companion/routine-tools/copy-day/', copy_views.copy_day, name='companion_copy_day'),
     path('api/v2/companion/routine-tools/apply-plan/', apply_views.apply_plan, name='companion_apply_plan'),
+    path('api/v2/companion/routine-tools/alternatives/', alternatives_views.routine_alternatives, name='companion_alternatives'),
+    path(
+        'api/v2/companion/routine-tools/alternatives/<int:entry_id>/',
+        alternatives_views.entry_alternatives,
+        name='companion_entry_alternatives',
+    ),
     path('api/v2/companion/routine-tools/revision/', revision_views.revision, name='companion_routine_revision'),
 ]

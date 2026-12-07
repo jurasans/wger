@@ -15,6 +15,11 @@ from wger.manager.models import Day, Routine
 from wger.manager.models.abstract_config import AbstractChangeConfig
 
 
+def clone_alternatives(source_entry, new_entry):
+    for pick in source_entry.companion_alternatives.all():
+        _clone(pick, slot_entry_id=new_entry.pk)
+
+
 def _clone(instance: Model, **overrides) -> Model:
     """A new row with every field of `instance` except its primary key, with `overrides` applied (FK ids by attname)."""
     values = {f.attname: getattr(instance, f.attname) for f in instance._meta.concrete_fields if not f.primary_key}
@@ -44,6 +49,7 @@ def copy_day(request):
                 for model in config_models:
                     for config in model.objects.filter(slot_entry_id=entry.pk).order_by('iteration'):
                         _clone(config, slot_entry_id=new_entry.pk)
+                clone_alternatives(entry, new_entry)
 
         days = list(Day.objects.filter(routine_id=day.routine_id).exclude(pk=new_day.pk).order_by('order', 'id'))
         days.insert(next(i for i, d in enumerate(days) if d.pk == day.pk) + 1, new_day)

@@ -13,6 +13,7 @@ from wger.manager.models import Day, Routine, Slot, SlotEntry
 from wger.manager.models.abstract_config import AbstractChangeConfig
 
 from . import copy_views
+from .models import SlotEntryAlternative
 
 URL = '/api/v2/companion/routine-tools/copy-day/'
 
@@ -60,6 +61,14 @@ class CopyDayTestCase(APITestCase):
         )
         # the source is untouched
         self.assertEqual(Slot.objects.filter(day=self.source).count(), 1)
+
+    def test_alternatives_are_copied_in_order_and_the_source_keeps_its_own(self):
+        other = Exercise.objects.create(category=self.exercise.category, license=self.exercise.license, license_author='t')
+        SlotEntryAlternative.objects.create(slot_entry=self.entry, exercise=other, order=1)
+        SlotEntryAlternative.objects.create(slot_entry=self.entry, exercise=self.exercise, order=2)
+        new_entry = SlotEntry.objects.get(slot__day_id=self.copy().data['id'])
+        self.assertEqual(list(new_entry.companion_alternatives.values_list('exercise_id', flat=True)), [other.pk, self.exercise.pk])
+        self.assertEqual(self.entry.companion_alternatives.count(), 2)
 
     def test_places_the_copy_right_after_the_source_and_renumbers_the_later_days(self):
         new_id = self.copy().data['id']

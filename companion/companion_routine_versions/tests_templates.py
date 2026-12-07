@@ -11,6 +11,8 @@ from wger.exercises.models import Exercise, ExerciseCategory
 from wger.manager.models import Day, Routine, Slot, SlotEntry
 from wger.manager.models.abstract_config import AbstractChangeConfig
 
+from .models import SlotEntryAlternative
+
 LIST = '/api/v2/companion/routine-tools/templates/'
 
 
@@ -66,6 +68,13 @@ class TemplateTestCase(APITestCase):
         new_entry = SlotEntry.objects.get(slot__day__routine=copy)
         assert (new_entry.exercise_id, new_entry.comment, new_entry.repetition_unit_id) == (self.exercise.pk, 'cue', 1)
         assert self.config_model.objects.filter(slot_entry=new_entry, iteration=1, value=8).exists()
+
+    def test_copying_carries_the_alternatives(self):
+        other = Exercise.objects.create(category=self.exercise.category, license=self.exercise.license, license_author='t')
+        SlotEntryAlternative.objects.create(slot_entry=self.entry, exercise=other, order=1)
+        res = self.client.post(copy_url(self.template.pk))
+        new_entry = SlotEntry.objects.get(slot__day__routine_id=res.data['id'])
+        assert list(new_entry.companion_alternatives.values_list('exercise_id', flat=True)) == [other.pk]
 
     def test_the_template_is_untouched_and_can_be_copied_again(self):
         self.client.post(copy_url(self.template.pk))

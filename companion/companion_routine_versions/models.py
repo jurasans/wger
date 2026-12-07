@@ -41,3 +41,16 @@ class RoutineRevision(models.Model):
 
     class Meta:
         app_label = 'companion_routine_versions'
+
+
+class SlotEntryAlternative(models.Model):
+    """S-207 - a trainer's pick of a stand-in exercise for one routine exercise (a slot entry), at most 4, in `order`."""
+
+    slot_entry = models.ForeignKey('manager.SlotEntry', on_delete=models.CASCADE, related_name='companion_alternatives')
+    exercise = models.ForeignKey('exercises.Exercise', on_delete=models.CASCADE, related_name='+')
+    order = models.PositiveSmallIntegerField()
+
+    class Meta:
+        app_label = 'companion_routine_versions'
+        ordering = ('order', 'id')
+        constraints = [models.UniqueConstraint(fields=['slot_entry', 'exercise'], name='companion_slot_entry_alternative_unique')]

@@ -10,7 +10,7 @@ from django.db.models.signals import post_delete, post_save
 from wger.manager.models import Day, Routine, Slot, SlotEntry
 from wger.manager.models.abstract_config import AbstractChangeConfig
 
-from .models import RoutineRevision
+from .models import RoutineRevision, SlotEntryAlternative
 
 
 def _routine_id(instance):
@@ -49,6 +49,6 @@ def _on_change(sender, instance, **kwargs):
 
 
 def connect():
-    for model in (Routine, Day, Slot, SlotEntry, *AbstractChangeConfig.__subclasses__()):
+    for model in (Routine, Day, Slot, SlotEntry, *AbstractChangeConfig.__subclasses__(), SlotEntryAlternative):
         post_save.connect(_on_change, sender=model, dispatch_uid=f'routine_revision_save_{model.__name__}')
         post_delete.connect(_on_change, sender=model, dispatch_uid=f'routine_revision_delete_{model.__name__}')

@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from wger.manager.models import Routine
 from wger.manager.models.abstract_config import AbstractChangeConfig
 
-from .copy_views import _clone
+from .copy_views import _clone, clone_alternatives
 
 NAME_MAX = Routine._meta.get_field('name').max_length
 
@@ -88,4 +88,5 @@ def copy_template(request, template_id):
                     for model in config_models:
                         for config in model.objects.filter(slot_entry_id=entry.pk).order_by('iteration'):
                             _clone(config, slot_entry_id=new_entry.pk)
+                    clone_alternatives(entry, new_entry)
     return Response({'id': routine.pk, 'name': routine.name}, status=status.HTTP_201_CREATED)

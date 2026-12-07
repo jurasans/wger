@@ -62,6 +62,19 @@ class ApplyPlanTestCase(APITestCase):
         self.assertEqual(SetsConfig.objects.get(slot_entry=entry).value, 3)
         self.assertEqual(Slot.objects.get(day__name='New').comment, 'insight')
 
+    def test_set_alternatives_stores_picks_on_an_entry_created_in_the_same_plan(self):
+        other = Exercise.objects.create(category=self.exercise.category, license=self.exercise.license, license_author='t')
+        response = self.apply(self.new_day_ops() + [{'t': 'setAlternatives', 'subject': 'alt', 'entry': 'e1', 'exercises': [other.pk]}])
+        self.assertEqual(response.status_code, 200)
+        entry = SlotEntry.objects.get(slot__day__name='New')
+        self.assertEqual(list(entry.companion_alternatives.values_list('exercise_id', flat=True)), [other.pk])
+
+    def test_a_bad_alternatives_op_rolls_the_whole_plan_back(self):
+        ops = self.new_day_ops() + [{'t': 'setAlternatives', 'subject': 'alt', 'entry': 'e1', 'exercises': [self.exercise.pk]}]
+        response = self.apply(ops)
+        self.assertEqual((response.status_code, response.data['detail']), (400, 'same_exercise'))
+        self.assertFalse(SlotEntry.objects.exists())
+
     def test_one_invalid_write_undoes_everything_and_names_the_failing_item(self):
         ops = self.new_day_ops() + [
             {'t': 'updateDay', 'subject': 'Keep', 'id': self.keep.pk, 'fields': {'name': 'x' * 60}, 'before': {}},

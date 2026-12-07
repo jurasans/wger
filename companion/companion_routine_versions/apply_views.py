@@ -31,6 +31,8 @@ from wger.manager.api.serializers import (
 )
 from wger.manager.models import Day, Routine, Slot, SlotEntry
 
+from .alternatives_views import InvalidAlternatives, replace_alternatives
+
 MAX_OPS = 2000
 CONFIG_SERIALIZERS = {
     'sets': SetNrConfigSerializer,
@@ -142,6 +144,11 @@ class Executor:
         elif kind == 'deleteConfig':
             found, _ = self.config(op['type'], op['id'])
             found.delete()
+        elif kind == 'setAlternatives':
+            try:
+                replace_alternatives(self.entry(op['entry']), op['exercises'])
+            except InvalidAlternatives as failure:
+                raise PlanFailed('alternatives', failure.code)
         elif kind == 'order':
             model, serializer = ORDERED[op['kind']]
             lookup = {'day': self.day, 'slot': self.slot, 'slot-entry': self.entry}[op['kind']]
