@@ -23,8 +23,8 @@
 
 # Django
 from django.conf import settings
-from django.contrib.auth.models import User
-from django.db.models import Max
+from django.contrib.auth.models import Permission, User
+from django.db.models import Max, Q
 from django.shortcuts import get_object_or_404
 from django.urls import path
 
@@ -55,6 +55,14 @@ try:
     from wger.companion_exercise_links.urls_fragment import urlpatterns as _exercise_links_urlpatterns
 except ImportError:  # its folder is not mounted yet; see settings_companion.py
     _exercise_links_urlpatterns = []
+
+
+def _holds_permissions_beyond(target, actor) -> bool:
+    """Whether `target` holds a permission (direct or through a group) that `actor` doesn't."""
+    if actor.is_superuser:
+        return False
+    actor_permissions = Permission.objects.filter(Q(user=actor) | Q(group__user=actor))
+    return Permission.objects.filter(Q(user=target) | Q(group__user=target)).exclude(pk__in=actor_permissions).exists()
 
 
 @api_view(['POST'])
@@ -95,6 +103,10 @@ def trainer_login_as(request, user_id):
         or target.has_perm('gym.manage_gym')
         or target.has_perm('gym.manage_gyms')
     ):
+        return Response(status=status.HTTP_403_FORBIDDEN)
+
+    # Upstream's trainer_login refuses these too (post-2.7); the 2.7 image lacks its helper, so the check is local.
+    if target.is_superuser or _holds_permissions_beyond(target, request.user):
         return Response(status=status.HTTP_403_FORBIDDEN)
 
     # Same gym-scoping as trainer_login/UserDetailView - 404, not 403, so
