@@ -30,7 +30,7 @@ services:
       retries: 30
 
   web:
-    image: docker.io/wger/server:2.7
+    image: ${WGER_IMAGE:-docker.io/wger/server:2.7}
     depends_on:
       db:
         condition: service_healthy
